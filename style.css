@@ -59,3 +59,28 @@ body.desktop .shell,body.led .shell{max-width:1440px;padding-bottom:20px}body.de
 .invest-footer{padding:10px 12px 0;display:grid;gap:8px}.invest-footer>.primary,.invest-done>.primary{width:100%;min-height:44px}
 .invest-footer .choice-summary{margin:0;min-height:0}.invest-done{padding:0 12px;display:grid;gap:10px}.invest-done h3{margin:0}
 @media(min-width:500px){.scene-layout{grid-template-columns:minmax(0,1fr) 48px}.scene-layout .scene-nav button{min-height:44px;height:44px}}
+
+/* v0.8: investigation-only mobile geometry. Preserve the source image coordinate space. */
+.mobile.invest-screen .mast{padding:10px 14px 8px}
+.mobile.invest-screen .mast h1{font-size:clamp(19px,5.2vw,24px);line-height:1.25;margin:0}
+.mobile.invest-screen .mast>.small,.mobile.invest-screen .mast>small{font-size:11px;line-height:1.3}
+.mobile.invest-screen .stage{margin-top:6px;padding-top:5px}
+.mobile.invest-screen .timer{font-size:22px;padding:4px 6px}
+.mobile.invest-screen .content{padding:12px 0 16px;gap:8px}
+.mobile .invest-panel{margin:0;width:100%;max-width:100%;padding:0 0 12px;border-inline:0;box-shadow:none}
+.mobile .invest-panel>h2{display:none}
+.mobile .invest-wrap .scene-meta{padding:8px 12px;margin:0;min-height:44px;border-bottom:1px solid #b8a17b}
+.mobile .scene-layout{position:relative;display:block;width:100%;max-width:100%;isolation:isolate}
+.mobile .scene-layout .scene-stage{width:100%;height:auto;aspect-ratio:836/470;border:0;position:relative}
+.mobile .scene-layout .scene-stage img{width:100%;height:100%;object-fit:contain;display:block}
+.mobile .scene-layout .scene-sidebar{position:absolute;right:5px;top:5px;z-index:2;padding:0;width:36px;background:transparent}
+.mobile .scene-layout .scene-nav{grid-template-columns:1fr;gap:3px}
+.mobile .scene-layout .scene-nav button{width:36px;min-height:32px;height:32px;padding:0;font-size:15px;background:#35271dc9;color:#fff2da;border:1px solid #e2cda1a8;backdrop-filter:blur(3px)}
+.mobile .scene-layout .scene-nav button.active{background:#e5c78ee8;color:#30271f;border:2px solid #77552d}
+.mobile .scene-stage .hot{width:clamp(23px,6.2vw,28px);height:clamp(23px,6.2vw,28px);min-height:0;font-size:13px;border-width:1.5px;opacity:1;background:#e8c777d9;color:#30271f;z-index:1}
+.mobile .scene-stage .hot.selected{background:#3c6649;color:white;border-color:#b5e1ba}
+.mobile .scene-stage .hot.taken{background:#68645f;color:#eee;border-color:#b3ada4;opacity:1}
+.mobile .scene-stage .hot:disabled:not(.taken){opacity:.8}
+.mobile .invest-footer{padding:12px 12px 0;gap:6px}
+.mobile .invest-footer>.primary{min-height:46px}
+@media(max-width:370px){.mobile .scene-layout .scene-sidebar{width:75px}.mobile .scene-layout .scene-nav{grid-template-columns:repeat(2,36px)}}

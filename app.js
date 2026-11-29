@@ -567,6 +567,7 @@ async function queue() {
 function render() {
   statusEl.textContent = online ? '● 연결됨' : '○ 연결 대기';
   if (!uid) return;
+  document.body.classList.toggle('invest-screen', isPlayer && tab === 'action' && stage() === 'investigate');
   const oldBoard = document.querySelector('#investboard');
   const oldBoardTop = oldBoard?.getBoundingClientRect().top;
   const oldScroll=window.scrollY;
@@ -747,7 +748,7 @@ document.addEventListener('click', async e => {
   try {
     if (type === 'tab') { tab = a; pendingAnchor=''; render(); window.scrollTo(0,0); return; }
     if (type === 'publicSection') { publicSection = a; render(); return; }
-    if (type === 'scene') { sceneKey = a; render(); const board=document.querySelector('#investboard'); if(board){const r=board.getBoundingClientRect(); const bottom=document.querySelector('.tabs')?.getBoundingClientRect().top||window.innerHeight; if(r.top<0 || r.bottom>bottom) board.scrollIntoView({block:'start',behavior:'instant'});} return; }
+    if (type === 'scene') { sceneKey = a; render(); return; }
     if (type === 'pick') {
       if (picked.includes(a)) picked = picked.filter(v => v !== a);
       else if (picked.length < 2) picked = [...picked, a];
@@ -797,7 +798,7 @@ updateBtn.onclick = () => location.reload();
 
 async function watchVersion() {
   clearInterval(versionTimer);
-  let current = 7;
+  let current = 8;
   versionTimer = setInterval(async () => {
     try {
       const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
