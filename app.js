@@ -42,7 +42,7 @@ const role = new URLSearchParams(location.search).get('role') || '';
 const account = role === 'led' ? 'host' : role;
 const person = people[account];
 const isPlayer = players.includes(role);
-document.body.className = isPlayer ? 'mobile' : role === 'led' ? 'led' : '';
+document.body.className = isPlayer ? 'mobile' : role === 'led' ? 'led' : 'desktop';
 
 const app = initializeApp(config);
 const auth = getAuth(app);
@@ -85,7 +85,7 @@ const empty = t => `<p class="empty">${esc(t || '아직 정보가 없습니다.'
 const para = t => `<p class="copy">${esc(t || '아직 정보가 없습니다.')}</p>`;
 const pill = (t, cls = '') => `<span class="pill ${cls}">${esc(t)}</span>`;
 const button = (label, act, cls = '', disabled = false) => `<button class="${cls}" data-act="${esc(act)}" ${disabled ? 'disabled' : ''}>${esc(label)}</button>`;
-const panel = (title, body, cls = '') => `<section class="panel ${cls}"><h2>${esc(title)}</h2>${body}</section>`;
+const panel = (title, body, cls = '') => `<section class="paper panel ${cls}"><h2>${esc(title)}</h2>${body}</section>`;
 const ownerKeyFromUid = targetUid => entries(people).find(([, v]) => v.uid === targetUid)?.[0] || '';
 const nextPhase = key => phases[phaseKeys[phaseKeys.indexOf(key) + 1]] || '종료';
 const focusFor = key => ({ waiting: 'info', briefing: 'public', alibi: 'info', logs: 'public', investigate: 'action', round1: 'clues', vote1: 'action', belongings: 'info', round2: 'clues', defense: 'public', vote2: 'action', reveal: 'info' }[key] || 'info');
@@ -148,7 +148,7 @@ function loginView() {
   document.querySelector('#heading').textContent = person ? (role === 'led' ? 'LED 출력' : `${person.name} 전용`) : '사건 수첩';
   logoutBtn.hidden = true;
   el.innerHTML = person
-    ? `<section class="panel login"><p class="eyebrow">PRIVATE ACCESS</p><h2>${esc(role === 'led' ? 'LED 출력' : person.name)} 입장</h2><form id="login"><label for="pw">개인 비밀번호</label><input id="pw" type="password" autocomplete="current-password" required><button class="primary" type="submit">입장하기</button></form><p id="loginerror" class="muted"></p></section>`
+    ? `<section class="panel login"><h2>${esc(role === 'led' ? 'LED 출력' : person.name)} 입장</h2><form id="login"><label for="pw">개인 비밀번호</label><input id="pw" type="password" autocomplete="current-password" required><button class="primary" type="submit">입장하기</button></form><p id="loginerror" class="muted"></p></section>`
     : panel('접속 화면 선택', `<div class="access-grid">${links()}</div>`);
 
   document.querySelector('#login')?.addEventListener('submit', async e => {
@@ -207,13 +207,11 @@ function tick() {
     popup.dataset.id = '';
   }
 
-  if (role === 'admin' && online && ready) queue();
+  if (role === 'admin' && online && ready && pub.event && now() >= pub.event.until) queue();
 }
 setInterval(tick, 250);
 
-function top() {
-  return `<section class="stagebar"><div><p class="eyebrow">현재 진행 단계</p><h2>${esc(phases[stage()] || stage())}</h2></div><div class="timer" data-clock>${clock()}</div></section>`;
-}
+function top() { return `<div class="stage"><span>${String(phaseKeys.indexOf(stage())).padStart(2,'0')} · ${esc(phases[stage()]||stage())}</span><span class="timer" data-clock>${clock()}</span></div>`; }
 
 function imageSlot(url, label = '이미지') {
   const safe = typeof url === 'string' && /^(https?:|data:image|\.\/assets\/|assets\/)/.test(url);
@@ -221,7 +219,7 @@ function imageSlot(url, label = '이미지') {
 }
 
 function clueCard(card, extra = '', large = false) {
-  return `<article class="clue ${large ? 'boardcard' : ''}">${imageSlot(card?.image, card?.title || '단서 이미지')}<div class="cluecontent"><div class="cluemeta">${pill(card?.category || '정보')}${card?.location ? `<span>${esc(card.location)}</span>` : ''}${card?.owner ? `<span>공개: ${esc(name(card.owner))}</span>` : ''}</div><h3>${esc(card?.title || '단서')}</h3>${para(card?.body || '')}${extra ? `<div class="clue-actions">${extra}</div>` : ''}</div></article>`;
+  return `<article class="card ${large?'large-card':''}"><div class="evidence"><h3>${esc(card?.title || '단서')}</h3>${imageSlot(card?.image, card?.title || '단서 이미지')}${para(card?.body || '')}</div>${extra?`<div class="clue-actions">${extra}</div>`:''}${card?.owner?`<small>공개: ${esc(name(card.owner))}</small>`:''}</article>`;
 }
 
 function timeline(rows) {
@@ -246,7 +244,7 @@ function releasedCards(groupKey) {
 }
 
 function publicInfo() {
-  const nav = `<div class="publicnav">${[
+  const nav = `<div class="subnav publicnav">${[
     ['brief', '사건 브리핑'],
     ['logs', '알리바이·출입 기록'],
     ['released', '공개 단서']
@@ -258,7 +256,7 @@ function publicInfo() {
 
   if (publicSection === 'logs') {
     const alibis = entries(pub.logs).length
-      ? `<div class="log-board">${entries(pub.logs).map(([k, data]) => `<article class="alibi-card"><div class="helper-line"><strong>${esc(name(k))}</strong>${pill('알리바이')}</div><p>${esc(data.alibi || '')}</p></article>`).join('')}</div>`
+      ? `<div class="log-board">${entries(pub.logs).map(([k, data]) => `<article class="alibi"><div class="helper-line"><strong>${esc(name(k))}</strong>${pill('알리바이')}</div><p>${esc(data.alibi || '')}</p></article>`).join('')}</div>`
       : empty('알리바이가 아직 공개되지 않았습니다.');
     return nav + panel('알리바이', alibis) + panel('출입 기록', logRows());
   }
@@ -289,13 +287,8 @@ function requestButton(kind, id, label = '공개하기') {
 }
 
 function infoView() {
-  const belongingAction = stage() === 'belongings' ? requestButton('belongings', 'item') : '';
-  const story = member.story || {};
-  return panel('내 역할', para(member.role))
-    + panel('자기소개 · 오브리와의 관계 · 알리바이', para(member.alibi)) + panel('개인 타임라인', timeline(member.timeline)) + panel('실제로 한 행동', para(member.actual)) + panel('알고 있는 사실', para(member.known))
-    + panel('비공개 정보', para(member.secret))
-    + panel('내 소지품', member.belonging ? clueCard(member.belonging, belongingAction) : empty('소지품 정보가 없습니다.'))
-    + `<section id="storybox" class="panel story-card ${stage() === 'reveal' ? 'highlight' : ''}"><h2>과거 및 범행 동기</h2><div class="story-grid"><div class="paper-box"><h3>내 이야기</h3><p>${esc(story.past || '아직 정보가 없습니다.')}</p></div></div></section>`;
+ const facts=Array.isArray(member.facts)?member.facts:[];
+ return panel('인물 기록',`<h1>${esc(person.name)}</h1><div class="leadrole">${para(member.role)}</div>`)+panel('개인 타임라인',timeline(member.timeline))+panel('알리바이',para(member.alibi))+panel('실제 행적',`<details><summary>상세 행적 확인</summary>${para(member.actual)}</details>`)+panel('비공개 정보',para(member.secret))+panel('내가 알고 있는 사실',facts.length?`<ul class="facts">${facts.map(([t,b])=>`<li><strong>${esc(t)}</strong>${para(b)}</li>`).join('')}</ul>`:para(member.known))+panel('내 소지품',member.belonging?clueCard(member.belonging,stage()==='belongings'?requestButton('belongings','item'):''):empty())+`<section id="storybox" class="paper story ${stage()==='reveal'?'highlight':''}"><h2>과거 및 범행 동기</h2>${para(member.story?.past)}</section>`;
 }
 
 function cluesView() {
@@ -323,7 +316,7 @@ function voteView(kind) {
   return `<div class="vote-grid">${players.map(k => {
     const mine = people[k].uid === uid;
     const label = `${name(k)}${mine ? ' (본인)' : ''}`;
-    return button(label, `vote:${kind}:${k}`, mine ? 'self' : (current === k ? 'active primary' : ''), mine || !!current);
+    return button(label, `vote:${kind}:${k}`, mine ? 'self' : (current === k ? 'active primary' : ''), mine || !!current || !pub.voteOpen);
   }).join('')}</div>${current ? `<p class="muted" style="margin-top:12px">제출 완료: ${esc(name(current))}</p>` : '<p class="muted" style="margin-top:12px">타이머가 끝나도 이 단계가 유지되는 동안 투표할 수 있습니다.</p>'}`;
 }
 
@@ -348,7 +341,7 @@ function investigationView() {
     const mine = pub.claims?.[id] === uid;
     const selected = picked.includes(id);
     const disabled = (!selected && picked.length >= 2) || (taken && !mine) || !canAct;
-    return `<button class="hotspot ${taken && !mine ? 'taken' : ''} ${selected ? 'selected' : ''}" style="left:${zone.x}%;top:${zone.y}%" data-act="pick:${id}" ${disabled ? 'disabled' : ''}>${esc(zone.label)}</button>`;
+    return `<button class="hot hotspot ${taken && !mine ? 'taken' : ''} ${selected ? 'selected' : ''}" style="left:${zone.x}%;top:${zone.y}%" data-act="pick:${id}" ${disabled ? 'disabled' : ''}>${esc(zone.label)}</button>`;
   }).join('');
 
   const body = `
@@ -356,7 +349,7 @@ function investigationView() {
     <div class="order-pills">${(pub.investigation?.order || investigationOrder).map((k, i) => `<span class="${i === (pub.investigation?.turnIndex ?? 0) ? 'current' : ''}"><b>${i + 1}</b> ${esc(name(k))}</span>`).join('')}</div>
     ${myDone ? `<div class="public-card small" style="margin-top:16px"><h3>조사 완료</h3><p class="copy">단서 두 개를 확보했습니다. <strong>내 단서</strong> 탭에서 확인해 주세요.</p></div>` : ''}
     ${!myDone && !canAct ? `<div class="public-card small" style="margin-top:16px"><h3>대기 중</h3><p class="copy">현재 조사 차례는 <strong>${esc(name(currentPlayer))}</strong>입니다. 자신의 차례가 되면 아래 화면에서 두 곳을 골라 확정할 수 있습니다.</p></div>` : ''}
-    ${!myDone ? `<div class="invest-wrap" style="margin-top:16px"><div class="scene-shell"><div class="scene-meta"><div><strong>${esc(location?.name || '')}</strong><p class="muted" style="margin:6px 0 0">이미지의 번호 구역 두 곳을 골라 확정하면 단서가 자동 지급됩니다.</p></div>${pill(`${picked.length}/2 선택`, picked.length === 2 ? 'ok' : '')}</div><div class="scene-stage"><img src="${esc(location?.image || '')}" alt="${esc(location?.name || '조사 장소')}">${zoneButtons}</div><div class="legend"><span><i class="free"></i> 선택 가능</span><span><i class="selected"></i> 내가 고른 구역</span><span><i class="taken"></i> 이미 확보된 구역</span></div>${summary}${button('두 곳 확정하기', 'invest:confirm', 'primary', picked.length !== 2 || !canAct)}</div><aside class="scene-sidebar"><div class="scene-nav">${buttons}</div><div class="location-note">오른쪽 사이드바에서 장소 1~4를 자유롭게 넘나들며 조사할 수 있어요.</div></aside></div>` : ''}
+    ${!myDone ? `<div class="invest-wrap" style="margin-top:16px"><div class="scene-shell"><div class="scene-meta"><div><strong>${esc(location?.name || '')}</strong><p class="muted" style="margin:6px 0 0">이미지의 번호 구역 두 곳을 골라 확정하면 단서가 자동 지급됩니다.</p></div>${pill(`${picked.length}/2 선택`, picked.length === 2 ? 'ok' : '')}</div><div class="scene scene-stage"><img src="${esc(location?.image || '')}" alt="${esc(location?.name || '조사 장소')}">${zoneButtons}</div><div class="legend"><span><i class="free"></i> 선택 가능</span><span><i class="selected"></i> 내가 고른 구역</span><span><i class="taken"></i> 이미 확보된 구역</span></div>${summary}${button('두 곳 확정하기', 'invest:confirm', 'primary', picked.length !== 2 || !canAct)}</div><aside class="scene-sidebar"><div class="roomnav scene-nav">${buttons}</div><div class="location-note">오른쪽 사이드바에서 장소 1~4를 자유롭게 넘나들며 조사할 수 있어요.</div></aside></div>` : ''}
   `;
   return panel('현장 조사', body);
 }
@@ -381,18 +374,10 @@ function actionsView() {
 }
 
 function playerTabs() {
-  return `<nav class="tabs">${[
-    ['info', '내 정보'],
-    ['clues', '내 단서'],
-    ['public', '공개 정보'],
-    ['action', stage() === 'investigate' ? '현장 조사' : stage().startsWith('vote') ? '투표' : '진행']
-  ].map(([k, label]) => button(label, `tab:${k}`, tab === k ? 'active' : '')).join('')}</nav>`;
+ return `<nav class="tabs">${[['info','내 정보'],['clues','내 단서'],['public','공개 정보'],...(['investigate','vote1','vote2'].includes(stage())?[['action',stage()==='investigate'?'현장 조사':'투표']]:[])].map(([k,t])=>button(t,'tab:'+k,tab===k?'active':'')).join('')}</nav>`;
 }
 
-function playerView() {
-  const content = tab === 'info' ? infoView() : tab === 'clues' ? cluesView() : tab === 'public' ? publicInfo() : actionsView();
-  return top() + content + playerTabs();
-}
+function playerView() { const content=tab==='clues'?cluesView():tab==='public'?publicInfo():tab==='action'&&['investigate','vote1','vote2'].includes(stage())?actionsView():infoView();return `<div class="content">${content}</div>${playerTabs()}`; }
 
 function tally(kind) {
   const counts = Object.fromEntries(players.map(k => [k, 0]));
@@ -417,7 +402,9 @@ function scriptText() {
 }
 
 function hostView() {
-  return top() + `<div class="hostgrid"><div>${panel('진행 대본', `${para(scriptText())}<p class="muted" style="margin-top:12px">다음 단계: ${esc(nextPhase(stage()))}</p>`)}${resultsPanel()}</div><div>${panel('최근 공개 정보', pub.current ? clueCard(pub.current) : empty('새로운 공개를 기다리고 있습니다.'))}${publicInfo()}</div></div>`;
+ const script=scriptText(),lines=script.split('\n'),read=lines.filter(x=>x.startsWith('“')&&!x.startsWith('“(동률')),notes=lines.filter(x=>!read.includes(x));
+ const cue=`<div class="cue"><p class="cue-read">${esc(read.join('\n')||script)}</p>${notes.length&&read.length?`<div class="cue-note"><strong>진행 참고사항</strong>${notes.map(para).join('')}</div>`:''}${stage()==='investigate'?`<div class="cue-note"><strong>현재 조사 출연자</strong><p>${esc(name(activeTurnKey())||'조사 완료')}</p></div>`:''}<div class="cue-next">다음 단계 · ${esc(nextPhase(stage()))}</div></div>`;
+ return `<div class="content"><div class="hostgrid"><div>${panel(phases[stage()]+' · 진행 큐카드',cue)}${['vote1','vote2','reveal'].includes(stage())?resultsPanel():''}</div><div>${publicInfo()}</div></div></div>`;
 }
 
 function ledView() {
@@ -426,7 +413,7 @@ function ledView() {
   else if (pub.current) body = clueCard(pub.current, '', true);
   else if (publicSection === 'logs') body = logRows();
   else body = para(pub.briefing || '공개 정보 대기 중');
-  return top() + panel('LED 출력 화면', body);
+  return `<div class="content">${panel('LED 출력 화면', body)}</div>`;
 }
 
 function progressCard(playerKey) {
@@ -459,8 +446,8 @@ function approvalList() {
 function stageButtons() {
   return `<div class="phase-grid">
     ${button('00 · 대기', 'phase:waiting', stage() === 'waiting' ? 'phase active' : 'phase')}
-    <div class="phase-group"><p class="eyebrow">EPISODE 01</p>${['briefing', 'alibi', 'logs', 'investigate', 'round1', 'vote1'].map(k => button(`${String(phaseKeys.indexOf(k)).padStart(2, '0')} · ${phases[k]}`, `phase:${k}`, stage() === k ? 'phase active' : 'phase')).join('')}</div>
-    <div class="phase-group"><p class="eyebrow">EPISODE 02</p>${['belongings', 'round2', 'defense', 'vote2', 'reveal'].map(k => button(`${String(phaseKeys.indexOf(k)).padStart(2, '0')} · ${phases[k]}`, `phase:${k}`, stage() === k ? 'phase active' : 'phase')).join('')}</div>
+    <div class="phase-group"><p class="eyebrow">1편</p>${['briefing', 'alibi', 'logs', 'investigate', 'round1', 'vote1'].map(k => button(`${String(phaseKeys.indexOf(k)).padStart(2, '0')} · ${phases[k]}`, `phase:${k}`, stage() === k ? 'phase active' : 'phase')).join('')}</div>
+    <div class="phase-group"><p class="eyebrow">2편</p>${['belongings', 'round2', 'defense', 'vote2', 'reveal'].map(k => button(`${String(phaseKeys.indexOf(k)).padStart(2, '0')} · ${phases[k]}`, `phase:${k}`, stage() === k ? 'phase active' : 'phase')).join('')}</div>
   </div>`;
 }
 
@@ -474,8 +461,11 @@ function utilityView() {
 }
 
 function adminView() {
-  const current = activeTurnKey();
-  return top() + `<div class="dashboard"><aside>${panel('게임 진행', `${stageButtons()}<div class="phase-group"><div class="helper-line"><strong>현장 조사 순서</strong>${stage() === 'investigate' ? pill(`현재 ${name(current)}`) : pill('대기')}</div><div class="order-pills">${(pub.investigation?.order || investigationOrder).map((k, i) => `<span class="${i === (pub.investigation?.turnIndex ?? 0) ? 'current' : ''}"><b>${i + 1}</b>${esc(name(k))}</span>`).join('')}</div></div>`, 'phasepanel')}</aside><div class="workarea"><div class="admin-grid"><div>${controlsView()}</div><div>${panel('출연자 제출 현황', `<div class="progress-grid">${players.map(progressCard).join('')}</div>`)}</div></div><div class="utility-grid"><div>${resultsPanel()}</div><div>${utilityView()}</div></div></div></div>`;
+ const status=v=>v==='done'?'완료':v==='pending'?'승인 대기':v==='approved'?'공개 중':v==='rejected'?'반려':'—';
+ const rows=players.map(k=>{const r=all.submissions?.[people[k].uid]||{},q=r.requests||{};return `<tr><td><strong>${esc(name(k))}</strong></td><td>${r.selection?'2/2':'0/2'}</td><td>${status(q.round1?.status)}</td><td>${r.vote1?'완료':'—'}</td><td>${status(q.belongings?.status)}</td><td>${status(q.round2?.status)}</td><td>${r.vote2?'완료':'—'}</td></tr>`;}).join('');
+ const nav=phaseKeys.map((k,i)=>(i===1||i===7?`<small>${i===1?1:2}편</small>`:'')+button(String(i).padStart(2,'0')+' · '+phases[k],'phase:'+k,stage()===k?'active':'')).join('');
+ const controls=stage()==='investigate'?`<div class="notice">위도우메이커 → 루시우 → 둠피스트 → 시메트라</div><p>현재 조사 차례 · ${esc(name(activeTurnKey())||'조사 완료')}</p>`:['round1','round2','belongings'].includes(stage())?approvalList():['vote1','vote2'].includes(stage())?`${para('투표 결과는 진행자에게 전달합니다.')}${button('투표 마감','closeVote','primary',!pub.voteOpen)}`:empty('현재 단계에 추가 제어가 필요하지 않습니다.');
+ return `<div class="content"><div class="deskgrid"><aside>${nav}</aside><div class="work">${panel('현재 단계 관리',controls)}${panel('타이머',`<div class="tools">${button('30초','timer:30')}${button('3분','timer:180')}${button('5분','timer:300')}${button('시작','start','primary')}${button('정지','pause')}${button('초기화','reset')}</div>`)}${panel('전체 진행 현황',`<div class="tablewrap"><table><thead><tr>${['출연자','조사','1차 공개','1차 투표','소지품','2차 공개','최종 투표'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`)}${['vote1','vote2','reveal'].includes(stage())?resultsPanel():''}${utilityView()}</div></div></div>`;
 }
 
 function receivePublic(v) {
@@ -564,6 +554,7 @@ function render() {
   statusEl.textContent = online ? '● 연결됨' : '○ 연결 대기';
   if (!uid) return;
   el.innerHTML = !ready ? empty('데이터 연결 중…') : role === 'admin' ? adminView() : role === 'host' ? hostView() : role === 'led' ? ledView() : playerView();
+  document.querySelector('#stageMount').innerHTML=top();
   tick();
 }
 
@@ -713,6 +704,7 @@ document.addEventListener('click', async e => {
     if (type === 'approve') return approveRequest(a, b);
     if (type === 'reject') return rejectRequest(a, b);
     if (type === 'timer') return setTimer(Number(a));
+    if (act === 'closeVote' && role === 'admin') return update(ref(db), {'public/voteOpen':false});
     if (act === 'start') return startTimer();
     if (act === 'pause') return pauseTimer();
     if (act === 'reset') return resetTimer();
@@ -750,7 +742,7 @@ updateBtn.onclick = () => location.reload();
 
 async function watchVersion() {
   clearInterval(versionTimer);
-  let current = 4;
+  let current = 5;
   versionTimer = setInterval(async () => {
     try {
       const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
