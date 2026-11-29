@@ -1,1 +1,46 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MYSTERY | 연결 테스트</title><link rel="stylesheet" href="style.css?v=03"></head><body><header><div><small>MYSTERY / REHEARSAL / 03</small><h1 id="heading">사건 수첩</h1></div><div><span id="status">연결 준비 중</span> <button id="logout" hidden>로그아웃</button></div></header><button id="updateNotice" hidden>새 버전이 있습니다 · 업데이트</button><main id="app"><p>Firebase 연결 준비 중…</p></main><div id="popup" class="overlay" hidden><section class="popupcard" role="alert" aria-live="assertive"><button id="popclose" type="button" aria-label="팝업 닫기">×</button><p class="eyebrow">NEW DISCLOSURE</p><h2 class="poptitle">새로운 정보 공개</h2><div class="popbody"></div><p class="popcount"></p></section></div><div id="notice" role="status"></div><script type="module" src="app.js?v=03"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MYSTERY | Hudson Notebook v04</title>
+  <link rel="stylesheet" href="style.css?v=04">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <small>MYSTERY / HUDSON NOTEBOOK / 04</small>
+      <h1 id="heading">사건 수첩</h1>
+    </div>
+    <div class="head-actions">
+      <span id="status">연결 준비 중</span>
+      <button id="logout" hidden>로그아웃</button>
+    </div>
+  </header>
+
+  <button id="updateNotice" hidden>새 버전이 있습니다 · 새로고침</button>
+
+  <main id="app">
+    <p>Firebase 연결 준비 중…</p>
+  </main>
+
+  <div id="popup" class="overlay" hidden>
+    <section class="popup-folder" role="alert" aria-live="assertive">
+      <button id="popclose" type="button" aria-label="팝업 닫기">×</button>
+      <div class="folder-tab">NEW DISCLOSURE</div>
+      <article class="popup-card">
+        <div class="popup-image" id="popupImage"></div>
+        <div class="popup-copy">
+          <p class="eyebrow">허드슨 수사 기록</p>
+          <h2 class="poptitle">새로운 정보 공개</h2>
+          <div class="popbody"></div>
+          <p class="popcount"></p>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <div id="notice" role="status"></div>
+  <script type="module" src="app.js?v=04"></script>
+</body>
+</html>
