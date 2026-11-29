@@ -73,6 +73,9 @@ let noticeTimer = 0;
 let versionTimer = 0;
 let dismissedPopup = '';
 let working = false;
+let resetting = false;
+let pendingAnchor = '';
+let recordFlashAt = 0;
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const entries = o => Object.entries(o || {});
@@ -135,6 +138,8 @@ function stop() {
   picked = [];
   lastFocus = '';
   dismissedPopup = '';
+  pendingAnchor = '';
+  recordFlashAt = 0;
 }
 
 function links() {
@@ -288,7 +293,17 @@ function requestButton(kind, id, label = '공개하기') {
 
 function infoView() {
  const facts=Array.isArray(member.facts)?member.facts:[];
- return panel('인물 기록',`<h1>${esc(person.name)}</h1><div class="leadrole">${para(member.role)}</div>`)+panel('개인 타임라인',timeline(member.timeline))+panel('알리바이',para(member.alibi))+panel('실제 행적',`<details><summary>상세 행적 확인</summary>${para(member.actual)}</details>`)+panel('비공개 정보',para(member.secret))+panel('내가 알고 있는 사실',facts.length?`<ul class="facts">${facts.map(([t,b])=>`<li><strong>${esc(t)}</strong>${para(b)}</li>`).join('')}</ul>`:para(member.known))+panel('내 소지품',member.belonging?clueCard(member.belonging,stage()==='belongings'?requestButton('belongings','item'):''):empty())+`<section id="storybox" class="paper story ${stage()==='reveal'?'highlight':''}"><h2>과거 및 범행 동기</h2>${para(member.story?.past)}</section>`;
+ const actual=String(member.actual||'').split(/\n+/).map(t=>t.trim()).filter(Boolean);
+ const flashElapsed=Date.now()-recordFlashAt;
+ const flash=recordFlashAt && flashElapsed<1800 ? ' record-flash' : '';
+ return `<section id="recordbox" class="paper panel${flash}" style="--flash-delay:-${Math.max(0,Math.min(1800,flashElapsed))}ms"><h2>인물 기록</h2><h1>${esc(person.name)}</h1><div class="leadrole">${para(member.role)}</div></section>`
+ +panel('개인 타임라인',timeline(member.timeline))
+ +panel('알리바이',para(member.alibi))
+ +panel('실제 행적',`<details><summary>상세 행적 확인</summary>${actual.length?`<ul class="actual-list">${actual.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:empty()}</details>`)
+ +panel('비공개 정보',para(member.secret)+(member.goal?`<h3>역할 목표</h3>${para(member.goal)}`:''))
+ +panel('내가 알고 있는 사실',facts.length?`<ul class="facts">${facts.map(([t,b])=>`<li><strong>${esc(t)}</strong>${para(b)}</li>`).join('')}</ul>`:para(member.known))
+ +`<section id="belongingsbox" class="paper panel"><h2>내 소지품</h2>${member.belonging?clueCard(member.belonging,stage()==='belongings'?requestButton('belongings','item'):''):empty()}</section>`
+ +`<section id="storybox" class="paper story ${stage()==='reveal'?'highlight':''}"><h2>과거 및 범행 동기</h2>${para(member.story?.past)}</section>`;
 }
 
 function cluesView() {
@@ -345,13 +360,10 @@ function investigationView() {
   }).join('');
 
   const body = `
-    <div class="helper-line"><strong>진행 순서</strong><span>위도우메이커 → 루시우 → 둠피스트 → 시메트라 (갈라 입장 순)</span></div>
-    <div class="order-pills">${(pub.investigation?.order || investigationOrder).map((k, i) => `<span class="${i === (pub.investigation?.turnIndex ?? 0) ? 'current' : ''}"><b>${i + 1}</b> ${esc(name(k))}</span>`).join('')}</div>
-    ${myDone ? `<div class="public-card small" style="margin-top:16px"><h3>조사 완료</h3><p class="copy">단서 두 개를 확보했습니다. <strong>내 단서</strong> 탭에서 확인해 주세요.</p></div>` : ''}
-    ${!myDone && !canAct ? `<div class="public-card small" style="margin-top:16px"><h3>대기 중</h3><p class="copy">현재 조사 차례는 <strong>${esc(name(currentPlayer))}</strong>입니다. 자신의 차례가 되면 아래 화면에서 두 곳을 골라 확정할 수 있습니다.</p></div>` : ''}
-    ${!myDone ? `<div class="invest-wrap" style="margin-top:16px"><div class="scene-shell"><div class="scene-meta"><div><strong>${esc(location?.name || '')}</strong><p class="muted" style="margin:6px 0 0">이미지의 번호 구역 두 곳을 골라 확정하면 단서가 자동 지급됩니다.</p></div>${pill(`${picked.length}/2 선택`, picked.length === 2 ? 'ok' : '')}</div><div class="scene scene-stage"><img src="${esc(location?.image || '')}" alt="${esc(location?.name || '조사 장소')}">${zoneButtons}</div><div class="legend"><span><i class="free"></i> 선택 가능</span><span><i class="selected"></i> 내가 고른 구역</span><span><i class="taken"></i> 이미 확보된 구역</span></div>${summary}${button('두 곳 확정하기', 'invest:confirm', 'primary', picked.length !== 2 || !canAct)}</div><aside class="scene-sidebar"><div class="roomnav scene-nav">${buttons}</div><div class="location-note">오른쪽 사이드바에서 장소 1~4를 자유롭게 넘나들며 조사할 수 있어요.</div></aside></div>` : ''}
+    ${myDone ? `<div class="invest-done"><h3>조사 완료</h3>${button('내 단서 보기','tab:clues','primary')}</div>` : ''}
+    ${!myDone ? `<div class="invest-wrap" id="investboard"><div class="scene-meta"><strong>${esc(location?.name || '')}</strong>${pill(canAct?`${picked.length}/2 선택`:sub.selection?'확정 완료 · 지급 대기':'대기중', canAct&&picked.length===2?'ok':'')}</div><div class="scene-layout"><div class="scene scene-stage"><img src="${esc(location?.image || '')}" alt="${esc(location?.name || '조사 장소')}" width="836" height="470">${zoneButtons}</div><aside class="scene-sidebar"><div class="roomnav scene-nav">${buttons}</div></aside></div><div class="invest-footer">${summary}${button('두 곳 확정하기','invest:confirm','primary',picked.length!==2||!canAct)}</div></div>`:''}
   `;
-  return panel('현장 조사', body);
+  return panel('현장 조사', body, 'invest-panel');
 }
 
 function actionsView() {
@@ -457,7 +469,7 @@ function controlsView() {
 }
 
 function utilityView() {
-  return `<details class="panel"><summary>보조 제어 · 비상 복구 / 테스트 설정</summary><div class="tiny-buttons" style="margin-top:14px">${['info', 'clues', 'public', 'action'].map((k, i) => button(['내 정보', '내 단서', '공개 정보', '조사·투표'][i], `focus:${k}`)).join('')}</div><p class="muted" style="margin:12px 0">진행 단계가 원칙적으로 화면을 자동 전환합니다. 이 버튼은 비상 상황에서만 사용하세요.</p><div class="access-grid">${links()}</div><div style="margin-top:12px">${button('전체 테스트 초기화', 'seed', 'danger')}</div></details>`;
+  return `<details class="panel"><summary>보조 제어 · 비상 복구 / 테스트 설정</summary><div class="tiny-buttons" style="margin-top:14px">${['info', 'clues', 'public', 'action'].map((k, i) => button(['내 정보', '내 단서', '공개 정보', '조사·투표'][i], `focus:${k}`)).join('')}</div><p class="muted" style="margin:12px 0">진행 단계가 원칙적으로 화면을 자동 전환합니다. 이 버튼은 비상 상황에서만 사용하세요.</p><div class="access-grid">${links()}</div><div style="margin-top:12px">${button('전체 테스트 초기화', 'seed', 'danger', resetting)}</div></details>`;
 }
 
 function adminView() {
@@ -479,14 +491,16 @@ function receivePublic(v) {
     picked = [];
     tab = 'info';
     lastFocus = '';
+    pendingAnchor = isPlayer ? 'top' : '';
+    recordFlashAt = 0;
   }
 
   if (isPlayer && pub.focus?.id && pub.focus.id !== lastFocus) {
     lastFocus = pub.focus.id;
     tab = pub.focus.tab || tab;
     if (pub.focus.publicSection) publicSection = pub.focus.publicSection;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (pub.focus.anchor) setTimeout(scrollStory, 180);
+    pendingAnchor = pub.focus.anchor || (stage()==='alibi'?'recordbox':stage()==='belongings'?'belongingsbox':'top');
+    if(stage()==='alibi') recordFlashAt=Date.now();
   }
 
   
@@ -501,7 +515,7 @@ function scrollStory() {
 }
 
 async function queue() {
-  if (working) return;
+  if (working || resetting) return;
   working = true;
   try {
     const snap = await get(ref(db, '/'));
@@ -542,7 +556,7 @@ async function queue() {
       if (nextIndex !== (data.public?.investigation?.turnIndex || 0)) patch['public/investigation/turnIndex'] = nextIndex;
     }
 
-    if (data.public?.stage === 'vote1' || data.public?.stage === 'vote2') { const k=data.public.stage; const counts=Object.fromEntries(players.map(p=>[p,0])); for(const p of players){const v=data.submissions?.[people[p].uid]?.[k]; if(v in counts)counts[v]++;} if(JSON.stringify(counts)!==JSON.stringify(data.host?.results?.[k]))patch['host/results/'+k]=counts; } if (Object.keys(patch).length) await update(ref(db), patch);
+    if (data.public?.stage === 'vote1' || data.public?.stage === 'vote2') { const k=data.public.stage; const counts=Object.fromEntries(players.map(p=>[p,0])); for(const p of players){const v=data.submissions?.[people[p].uid]?.[k]; if(v in counts)counts[v]++;} if(JSON.stringify(counts)!==JSON.stringify(data.host?.results?.[k]))patch['host/results/'+k]=counts; } if (!resetting && Object.keys(patch).length) await update(ref(db), patch);
   } catch (err) {
     console.error(err);
   } finally {
@@ -553,9 +567,25 @@ async function queue() {
 function render() {
   statusEl.textContent = online ? '● 연결됨' : '○ 연결 대기';
   if (!uid) return;
+  const oldBoard = document.querySelector('#investboard');
+  const oldBoardTop = oldBoard?.getBoundingClientRect().top;
+  const oldScroll=window.scrollY;
+  const openActual=!!document.querySelector('.actual-list')?.closest('details')?.open;
   el.innerHTML = !ready ? empty('데이터 연결 중…') : role === 'admin' ? adminView() : role === 'host' ? hostView() : role === 'led' ? ledView() : playerView();
   document.querySelector('#stageMount').innerHTML=top();
+  if(openActual && tab==='info' && !pendingAnchor){const d=document.querySelector('.actual-list')?.closest('details');if(d)d.open=true;}
   tick();
+  if (isPlayer && pendingAnchor) {
+    const target=pendingAnchor;
+    if(target==='top'){pendingAnchor='';window.scrollTo(0,0);}
+    else if(target!=='belongingsbox'||member.belonging){
+      const node=document.getElementById(target);
+      if(node){pendingAnchor='';node.scrollIntoView({block:'start',behavior:'instant'});}
+    }
+  } else if(isPlayer && oldBoard && document.querySelector('#investboard')) {
+    const newTop=document.querySelector('#investboard').getBoundingClientRect().top;
+    window.scrollBy(0,newTop-oldBoardTop);
+  } else if(isPlayer && oldScroll && tab==='info') window.scrollTo(0,oldScroll);
 }
 
 function stageUpdate(key) {
@@ -565,7 +595,7 @@ function stageUpdate(key) {
       id: String(Date.now()),
       tab: focusFor(key),
       publicSection: publicSectionFor(key),
-      anchor: key === 'reveal' ? 'storybox' : ''
+      anchor: ({reveal:'storybox',alibi:'recordbox',belongings:'belongingsbox'})[key] || ''
     },
     'public/voteOpen': key === 'vote1' || key === 'vote2'
   };
@@ -573,7 +603,32 @@ function stageUpdate(key) {
   return update(ref(db), payload);
 }
 
-async function seed() { notify('시나리오 초기화는 Firebase 콘솔에서 전용 JSON을 가져오기로 등록하세요.'); }
+function resetPatch(data, session) {
+  const catalogue = data.public?.catalogue;
+  if (!catalogue || !data.private?.clues || !data.members || !data.host?.scripts) throw new Error('시나리오가 등록되어 있지 않습니다.');
+  const patch = {
+    public: { version: 7, session, stage: 'waiting', catalogue, voteOpen: false,
+      timer: { running: false, remaining: 0, duration: 0 },
+      investigation: { order: investigationOrder, turnIndex: 0 } },
+    submissions: null,
+    'host/results': null
+  };
+  for (const key of players) patch[`members/${people[key].uid}/clues`] = null;
+  return patch;
+}
+async function seed() {
+  if (role !== 'admin' || uid !== people.admin.uid || !online || !ready || resetting) return;
+  if (!confirm('전체 게임 진행 기록을 삭제하고 대기 단계로 돌아갑니다. 시나리오와 로그인 계정은 유지됩니다. 초기화하시겠습니까?')) return;
+  resetting = true;
+  try {
+    // Wait for an already-running queue write to finish before resetting.
+    while (working) await new Promise(resolve => setTimeout(resolve, 30));
+    const data = (await get(ref(db, '/'))).val() || {};
+    await update(ref(db), resetPatch(data, `v07-${Date.now()}`));
+    notify('전체 테스트 진행 기록을 초기화했습니다.');
+  } catch (err) { fail(err); }
+  finally { resetting = false; }
+}
 async function submitInvestigation() {
   if (picked.length !== 2 || activeTurnKey() !== role || sub.selection) return;
   const [a, b] = picked;
@@ -658,7 +713,7 @@ async function setTimer(sec) {
 }
 async function startTimer() {
   const t = pub.timer || {};
-  const remain = t.running ? timeLeft() : (t.remaining || t.duration || 0);
+  const remain = t.running ? timeLeft() : (t.remaining || 0);
   if (!remain) return notify('먼저 타이머 시간을 선택해 주세요.');
   try {
     await update(ref(db), { 'public/timer': { running: true, duration: t.duration || remain, remaining: remain, end: now() + remain * 1000 } });
@@ -673,7 +728,7 @@ async function pauseTimer() {
 async function resetTimer() {
   const t = pub.timer || {};
   try {
-    await update(ref(db), { 'public/timer': { running: false, duration: t.duration || 0, remaining: t.duration || 0 } });
+    await update(ref(db), { 'public/timer': { running: false, duration: 0, remaining: 0 } });
   } catch (err) { fail(err); }
 }
 
@@ -690,9 +745,9 @@ document.addEventListener('click', async e => {
   const act = btn.dataset.act || '';
   const [type, a, b] = act.split(':');
   try {
-    if (type === 'tab') { tab = a; render(); return; }
+    if (type === 'tab') { tab = a; pendingAnchor=''; render(); window.scrollTo(0,0); return; }
     if (type === 'publicSection') { publicSection = a; render(); return; }
-    if (type === 'scene') { sceneKey = a; render(); return; }
+    if (type === 'scene') { sceneKey = a; render(); const board=document.querySelector('#investboard'); if(board){const r=board.getBoundingClientRect(); const bottom=document.querySelector('.tabs')?.getBoundingClientRect().top||window.innerHeight; if(r.top<0 || r.bottom>bottom) board.scrollIntoView({block:'start',behavior:'instant'});} return; }
     if (type === 'pick') {
       if (picked.includes(a)) picked = picked.filter(v => v !== a);
       else if (picked.length < 2) picked = [...picked, a];
@@ -742,7 +797,7 @@ updateBtn.onclick = () => location.reload();
 
 async function watchVersion() {
   clearInterval(versionTimer);
-  let current = 5;
+  let current = 7;
   versionTimer = setInterval(async () => {
     try {
       const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
