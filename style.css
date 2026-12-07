@@ -262,3 +262,14 @@ body.staff-host.staff-active .host-cue-col .cue-head strong{font-size:12px}
 }
 
 .intro-direction20{color:#8b6033;background:#e7d5b4;padding:8px 12px;font-size:.9em;text-align:center}.cue-manage20{display:flex;flex-wrap:wrap;gap:5px}.cue-manage20 button{font-size:12px}.private-patch19 small{display:block}.cue-editor19{min-height:240px;width:100%;resize:vertical}.host-info-col .publicnav{display:flex;flex-wrap:wrap}.host-info-col .publicnav button{flex:1 1 40%}
+
+
+/* v21 follow-up tweaks */
+.tabs{padding-left:10px;padding-right:10px}.tabs .nav19{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%}
+.stage-action-block{display:grid;gap:14px}
+#belongingsbox .evidence{max-width:320px;margin:0 auto}
+#belongingsbox .image-slot{margin:10px auto 12px;max-width:78%}
+#belongingsbox .image-slot img{filter:sepia(.42) saturate(.55) hue-rotate(-10deg) brightness(.93)}
+#popup .close{left:auto!important;right:8px!important;border-radius:6px!important}
+.image-patch21 .tools button{flex:1 1 120px}
+.secret-host-score{display:grid;gap:8px;margin:12px 0 14px}.secret-host-score>div{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #cfb58a;background:#f7edd9}.secret-host-score .total{background:#e8d8ba;font-weight:700}.secret-host-row{padding:12px 0;border-top:1px solid #d7c3a0}.secret-host-row:first-of-type{border-top:0}.secret-host-row p{margin-top:6px}.secret-host-row small{display:block;margin-top:4px}
