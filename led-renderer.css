@@ -535,3 +535,5 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000}body{d
 #screen.secret-retention .perfect-confirmed .meter-segment{animation:perfectTick19 .85s ease-out both}
 @keyframes perfect19{0%{transform:scale(1)}40%{transform:scale(1.14);text-shadow:0 0 .6cqw #e6bd61}100%{transform:scale(1);text-shadow:none}}
 @keyframes perfectTick19{0%,100%{filter:none}45%{filter:brightness(1.6) drop-shadow(0 0 .25cqw #f4d17a)}}
+
+#screen .culprit-stamp17{animation:stamp22 .46s cubic-bezier(.2,.85,.25,1) both!important}@keyframes stamp22{0%{opacity:0;scale:2.15}45%{opacity:1;scale:.94}68%{opacity:.9;scale:1.045}100%{opacity:.87;scale:1}}

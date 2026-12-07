@@ -269,7 +269,12 @@ body.staff-host.staff-active .host-cue-col .cue-head strong{font-size:12px}
 .stage-action-block{display:grid;gap:14px}
 #belongingsbox .evidence{max-width:320px;margin:0 auto}
 #belongingsbox .image-slot{margin:10px auto 12px;max-width:78%}
-#belongingsbox .image-slot img{filter:sepia(.42) saturate(.55) hue-rotate(-10deg) brightness(.93)}
+
 #popup .close{left:auto!important;right:8px!important;border-radius:6px!important}
 .image-patch21 .tools button{flex:1 1 120px}
 .secret-host-score{display:grid;gap:8px;margin:12px 0 14px}.secret-host-score>div{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #cfb58a;background:#f7edd9}.secret-host-score .total{background:#e8d8ba;font-weight:700}.secret-host-row{padding:12px 0;border-top:1px solid #d7c3a0}.secret-host-row:first-of-type{border-top:0}.secret-host-row p{margin-top:6px}.secret-host-row small{display:block;margin-top:4px}
+
+/* v22: original belongings artwork, no image frame */
+#belongingsbox .image-slot,.belonging-card22 .image-slot,.belonging-popup22 .image-slot{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important}
+#belongingsbox .image-slot img,.belonging-card22 .image-slot img,.belonging-popup22 .image-slot img{filter:none!important;border:0!important;box-shadow:none!important;background:transparent!important}
+.answer-verdict22{font-weight:700}.answer-verdict22.correct{color:#315743}.answer-verdict22.incorrect{color:#943e31}.image-patch21{margin:8px 0 14px}

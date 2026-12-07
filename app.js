@@ -215,6 +215,7 @@ function tick() {
   const eventKey = event ? `${epoch}:${event.id}:${event.until}` : '';
   const show = !!(!(role==='led'&&['secretReveal','finalResult'].includes(stage())) && uid && event && dismissedPopup !== eventKey && players.includes(role));
   const popup = document.querySelector('#popup');
+  popup.classList.toggle('belonging-popup22',event?.kind==='belongings');
   popup.hidden = !show;
   if (show) {
     if (popup.dataset.id !== eventKey) {
@@ -223,6 +224,7 @@ function tick() {
       popup.querySelector('.popbody').innerHTML = para(event.card?.body || '');
       setPopupImage(event.card || {});
     }
+    if(popup.dataset.image22!==String(event.card?.image||'')){popup.dataset.image22=String(event.card?.image||'');setPopupImage(event.card||{});}
     popup.querySelector('.popcount').textContent = '';
   } else {
     popup.dataset.id = '';
@@ -242,8 +244,8 @@ function imageSlot(url, label = '이미지') {
   return `<div class="image-slot">${safe ? `<img src="${esc(url)}" alt="${esc(label)}">` : `<div><div class="image-icon">✦</div><small>${esc(label)}</small></div>`}</div>`;
 }
 
-function clueCard(card, extra = '', large = false) {
-  return `<article class="card ${large?'large-card':''}"><div class="evidence"><h3>${esc(card?.title || '단서')}</h3>${imageSlot(card?.image, card?.title || '단서 이미지')}${para(card?.body || '')}</div>${extra?`<div class="clue-actions">${extra}</div>`:''}${card?.owner?`<small>공개: ${esc(name(card.owner))}</small>`:''}</article>`;
+function clueCard(card, extra = '', large = false, belonging = false) {
+  return `<article class="card ${large?'large-card':''}${belonging?' belonging-card22':''}"><div class="evidence"><h3>${esc(card?.title || '단서')}</h3>${imageSlot(card?.image, card?.title || '단서 이미지')}${para(card?.body || '')}</div>${extra?`<div class="clue-actions">${extra}</div>`:''}${card?.owner?`<small>공개: ${esc(name(card.owner))}</small>`:''}</article>`;
 }
 
 function timeline(rows) {
@@ -263,7 +265,7 @@ function logRows() {
 
 function releasedCards(groupKey) {
   const source = pub.released?.[groupKey] || {};
-  const list = entries(source).filter(([, card]) => publicFilter === 'all' || card.owner === publicFilter).map(([id, card]) => `<div class="public-card19" data-act="inspectCard:${esc(groupKey)}:${esc(id)}" role="button" tabindex="0" aria-label="${esc(card.title)} 확대">${clueCard(card)}</div>`);
+  const list = entries(source).filter(([, card]) => publicFilter === 'all' || card.owner === publicFilter).map(([id, card]) => `<div class="public-card19" data-act="inspectCard:${esc(groupKey)}:${esc(id)}" role="button" tabindex="0" aria-label="${esc(card.title)} 확대">${clueCard(card,'',false,groupKey==='belongings')}</div>`);
   return list.length ? list.join('') : empty('아직 공개된 정보가 없습니다.');
 }
 
@@ -445,8 +447,24 @@ function supplementalHostView() {
  if(!reports.length) return '';
  return panel('보조탐정 추가 조사 보고',reports.map(([id, report])=>`<div class="cue-note supplemental-report"><strong>${esc(report.sender || '보조탐정')} · ${pub.released?.supplemental?.[id] ? '공개 완료' : pub.event?.kind === 'supplemental' && pub.event?.clueId === id ? '공개 중' : '진행자 전용 · 출연진 미공개'}</strong>${para(report.announcement)}${clueCard(report.card)}</div>`).join(''));
 }
+function resolveCue22(key,raw){
+ const first=['vote1','belongings','round2','defense'].includes(key), live=phaseKeys.indexOf(stage());
+ const allowed=first?(live>phaseKeys.indexOf('vote1')||(stage()==='vote1'&&!pub.voteOpen)):(live>=phaseKeys.indexOf('reveal')||(stage()==='vote2'&&!pub.voteOpen));
+ const counts=allowed?(first?hostData.results?.vote1:hostData.results?.vote2):null;
+ const max=counts?Math.max(0,...players.map(k=>Number(counts[k])||0)):0;
+ const leaders=max?players.filter(k=>Number(counts[k])===max):[];
+ const names=leaders.map(name).join(', '), order=allowed&&first?hostData.belongingOrder:[];
+ const revealed=players.find(k=>pub.revealedTruth?.[k]?.isCulprit===true);
+ const final=stage()==='finalResult'?hostData.secretResults:null;
+ const winners=final?.winners||[];
+ let t=String(raw||'');
+ if(key==='belongings')t=t.replace('**씨가 가장 의심스러운 사람으로 뽑혔는데요','[캐릭터명] 씨가 가장 의심스러운 사람으로 뽑혔는데요');
+ if(key==='reveal')t=t.replace('N표를 받은 ** 당신이야!','[N]표를 받은 [캐릭터명], 당신이야!').replace('범인이 맞는지 **씨 스토리','범인이 맞는지 [캐릭터명] 씨 스토리');
+ const vals={'캐릭터명':names,'N':max?String(max):'','공개순서':order?.length?order.map(name).join(' → '):'','범인':revealed?name(revealed):'','우승자':winners.map(name).join(', '),'총점':winners.length?String(final.scores[winners[0]].total):''};
+ return t.replace(/\[(캐릭터명|N|공개순서|범인|우승자|총점)\]/g,(m,k)=>vals[k]||m);
+}
 function hostView() {
- const key=cuePreview||stage(), script=hostData.cueEdits?.[key]??cue17[key]??'';
+ const key=cuePreview||stage(), script=resolveCue22(key,hostData.cueEdits?.[key]??cue17[key]??'');
  const nav=phaseKeys.map((k,i)=>button(String(i).padStart(2,'0')+' · '+({round1:'1차 단서 토론',round2:'2차 단서 토론',vote2:'최종 투표·비밀'}[k]||phases[k]),'cueSelect:'+k,(stage()===k?'live-phase ':'')+(key===k?'active':''))).join('');
  const cue=`<div class="cue-head">${button('‹','cuePrev')}<strong>${esc(phases[key])}</strong>${button('›','cueNext')}</div>${key==='belongings'&&hostData.belongingOrder?.length?`<div class="order19"><b>소지품 공개 순서</b><p>${hostData.belongingOrder.map(name).map(esc).join(' → ')}</p></div>`:''}<div class="cue v15-cue">${script.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>`<p class="${x.startsWith('(')?'v15-direction':'v15-line'}">${esc(x)}</p>`).join('')}</div>${hostTimerPanel()}`;
  const ops=(stage()==='investigate'?panel('조사 현황',para(activeTurnKey()?name(activeTurnKey())+' 조사 중':'조사 대기')+para('확보된 단서 '+Object.keys(pub.claims||{}).length+'개')):'')+supplementalHostView()+(['vote1','vote2','reveal'].includes(stage())?resultsPanel():'')+secretHostView();
@@ -477,7 +495,7 @@ function approvalList() {
       if (!req || req.status !== 'pending') return;
       const card = kind === 'belongings' ? all.members?.[playerUid]?.belonging : all.members?.[playerUid]?.clues?.[req.id];
       if (!card) return;
-      items.push(`<article class="approval-card"><div class="helper-line"><strong>${esc(name(playerKey))}</strong>${pill(kind === 'round1' ? '1차 공개 요청' : kind === 'round2' ? '2차 공개 요청' : '소지품 공개 요청', 'wait')}</div>${clueCard(card)}<div class="approval-actions">${button('승인', `approve:${playerUid}:${kind}`, 'primary')}${button('반려', `reject:${playerUid}:${kind}`)}</div></article>`);
+      items.push(`<article class="approval-card"><div class="helper-line"><strong>${esc(name(playerKey))}</strong>${pill(kind === 'round1' ? '1차 공개 요청' : kind === 'round2' ? '2차 공개 요청' : '소지품 공개 요청', 'wait')}</div>${clueCard(card,'',false,kind==='belongings')}<div class="approval-actions">${button('승인', `approve:${playerUid}:${kind}`, 'primary')}${button('반려', `reject:${playerUid}:${kind}`)}</div></article>`);
     });
   });
   return items.length ? `<div class="request-list">${items.join('')}</div>` : empty('현재 승인 대기 중인 공개 요청이 없습니다.');
@@ -496,8 +514,8 @@ function controlsView() {
     + panel('타이머', `<div class="timer-controls">${button('30초', 'timer:30')}${button('3분', 'timer:180')}${button('5분', 'timer:300')}${button('시작', 'start', 'primary')}${button('일시정지', 'pause')}${button('초기화', 'reset')}</div><p class="muted" style="margin-top:12px">20초 이하 주황 · 10초 이하 빨강 / 투표는 시간이 끝나도 단계가 유지되는 동안 계속 가능합니다.</p>`);
 }
 
-function cueSettings20(){const k=cueAdmin20;return panel('진행자 큐시트 관리',`<div class="tools cue-manage20">${phaseKeys.map((x,i)=>button(String(i).padStart(2,'0')+' '+phases[x],'cueAdmin:'+x,x===k?'primary':'')).join('')}</div><textarea id="cueEditor19" class="cue-editor19" aria-label="큐시트 편집">${esc(cueValue19(k))}</textarea><div class="tools">${button('↶','cueUndo','',!cueHist19[k]?.undo.length)}${button('↷','cueRedo','',!cueHist19[k]?.redo.length)}${button('초기화','cueReset')}${button('수정 전송','cueSave','primary')}</div>`);}
-function imagePatchPanel21(){return `<div class="private-patch19 image-patch21"><h3>소지품 이미지 교체</h3><div class="tools">${players.map(p=>button(name(p),`bagImagePick:${p}`)).join('')}</div><small>선택한 인물의 현재 소지품 이미지를 교체합니다. 이미 공개된 소지품 카드가 있으면 그 이미지까지 함께 갱신합니다.</small></div>`;}
+function cueSettings20(){const k=cueAdmin20;return panel('진행자 큐시트 관리',`<div class="tools cue-manage20">${phaseKeys.map((x,i)=>button(String(i).padStart(2,'0')+' '+phases[x],'cueAdmin:'+x,x===k?'primary':'')).join('')}</div><p class="muted">자동 치환: [캐릭터명] · [N] · [공개순서] · [범인] · [우승자] · [총점]</p><textarea id="cueEditor19" class="cue-editor19" aria-label="큐시트 편집">${esc(cueValue19(k))}</textarea><div class="tools">${button('↶','cueUndo','',!cueHist19[k]?.undo.length)}${button('↷','cueRedo','',!cueHist19[k]?.redo.length)}${button('초기화','cueReset')}${button('수정 전송','cueSave','primary')}</div>`);}
+function imagePatchPanel21(){return panel('이미지 교체',`<h3>소지품</h3><div class="tools image-patch21">${players.map(p=>button(name(p),`bagImagePick:${p}`)).join('')}</div><h3>단서</h3><div class="tools image-patch21">${entries(all.private?.clues).map(([id,c])=>button(id+' · '+(c.title||'단서'),`clueImagePick:${id}`)).join('')}</div><small>교체 시 원본 이미지 백업을 다운로드합니다. 공개 전 이미지는 해당 비공개 경로에만 저장됩니다.</small>`);}
 function utilityView() {
   return cueSettings20()+`<section class="paper panel"><h2>보조 제어 · 비상 복구 / 테스트 설정</h2><div class="tiny-buttons" style="margin-top:14px">${['info', 'clues', 'public', 'action'].map((k, i) => button(['내 정보', '내 단서', '공개 정보', '조사·투표'][i], `focus:${k}`)).join('')}</div><p class="muted" style="margin:12px 0">진행 단계가 원칙적으로 화면을 자동 전환합니다. 이 버튼은 비상 상황에서만 사용하세요.</p><div class="access-grid">${links()}</div><div style="margin-top:12px">${button('전체 테스트 초기화', 'seed', 'danger', resetting)}</div><div class="private-patch19"><h3>개인 행적 문구 업데이트</h3>${button('비공개 문구 JSON 적용','privatePatch19')}<small>인물의 실제 행적·개인 타임라인 문구만 갱신합니다.</small></div>${imagePatchPanel21()}</section>`;
 }
@@ -713,7 +731,7 @@ function resetPatch(data, session) {
   const catalogue = data.public?.catalogue;
   if (!catalogue || !data.private?.clues || !data.members || !data.host?.scripts) throw new Error('시나리오가 등록되어 있지 않습니다.');
   const patch = {
-    public: { version: 21, session, stage: 'waiting', catalogue, voteOpen: false, secretOpen:false,
+    public: { version: 22, session, stage: 'waiting', catalogue, voteOpen: false, secretOpen:false,
       timer: { running: false, remaining: 0, duration: 0 },
       investigation: { turnIndex: 0 } },
     submissions: null,
@@ -867,7 +885,7 @@ document.addEventListener('click', async e => {
   try {
     if(role==='admin'&&type==='cueAdmin'&&phaseKeys.includes(a)){cueAdmin20=a;render();return;}
     if(role==='admin'&&['cueSave','cueUndo','cueRedo','cueReset'].includes(act))return await cueControl19(act);
-    if(type==='inspectCard'&&isPlayer){const card=pub.released?.[a]?.[b];if(card){inspectCard19={id:'inspect-'+Date.now(),until:0,card};tick();}return;}
+    if(type==='inspectCard'&&isPlayer){const card=pub.released?.[a]?.[b];if(card){inspectCard19={id:'inspect-'+Date.now(),until:0,kind:a,card};tick();}return;}
     if(type==='adminTab'&&role==='admin'){adminTab=['cg','status','settings'].includes(a)?a:'game';render();return;}
     if(type==='investOpen'&&role==='admin'&&stage()==='investigate'){if(!players.includes(a)||all.submissions?.[people[a].uid]?.selection)return;return await update(ref(db),{'public/investigation/active':a,'public/investigation/scene':null});}
     if(act==='investLock'&&role==='admin')return await update(ref(db),{'public/investigation/active':null,'public/investigation/scene':null});
@@ -881,8 +899,6 @@ document.addEventListener('click', async e => {
     if(type==='gradeYes'||type==='gradeNo'){gradeDraft[a+':'+b]=type==='gradeYes';render();return;}
     if(act==='gradeSave'){if(pub.secretOpen||pub.voteOpen){gradeNudge=true;render();return notify('투표와 답안을 먼저 마감해 주세요.');}return await saveGrades();}
     if(type==='secretTarget'&&role==='admin')return await update(ref(db),{'host/secretTarget':a,'public/secretDisplay':null});
-    if(act==='secretShow'&&role==='host')return await showRetention();
-    if(act==='secretNext'&&role==='host'){const i=players.indexOf(hostData.secretTarget);if(i>=0&&i<3&&pub.secretDisplay?.name===name(hostData.secretTarget))return await update(ref(db),{'host/secretTarget':players[i+1],'public/secretDisplay':null});}
     if(act==='revote'&&role==='admin')return await revote();
 
     if(act==='privatePatch19'&&role==='admin')return importPrivate19();
@@ -919,7 +935,8 @@ document.addEventListener('click', async e => {
       notify('비상 화면 전환을 적용했습니다.');
       return;
     }
-    if (type === 'bagImagePick') return uploadBelongingImage21(a);
+    if (type === 'bagImagePick') return uploadImage22('bag',a);
+    if (type === 'clueImagePick') return uploadImage22('clue',a);
     if (act === 'seed') return seed();
   } catch (err) {
     fail(err);
@@ -945,7 +962,7 @@ updateBtn.onclick = () => location.reload();
 
 async function watchVersion() {
   clearInterval(versionTimer);
-  let current = 21;
+  let current = 22;
   versionTimer = setInterval(async () => {
     try {
       const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -1057,7 +1074,7 @@ function scheduleLedSync(){
     f.contentWindow.postMessage(message,location.origin);
   });
 }
-function createLedFrame(id){const f=document.createElement('iframe');f.id=id;f.className='led-frame';f.title='허드슨 LED 송출';f.src='led-renderer.html?v=20';f.setAttribute('allowfullscreen','');return f;}
+function createLedFrame(id){const f=document.createElement('iframe');f.id=id;f.className='led-frame';f.title='허드슨 LED 송출';f.src='led-renderer.html?v=22';f.setAttribute('allowfullscreen','');return f;}
 function renderLed(){
   document.body.classList.add('led-live');
   let f=document.getElementById('ledFrame');if(!f){el.replaceChildren(createLedFrame('ledFrame'));const tools=document.getElementById('ledTools');if(tools)tools.hidden=false;}
@@ -1117,7 +1134,7 @@ async function ledAction(type,a,b){
 let cuePreview='',chatData={},chatSending=false,gradeNudge=false;
 let cueEditing19='',cueDraft19={},cueHist19={},hostStage20='',cueAdmin20='alibi';
 function importPrivate19(){const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{if(!input.files?.[0])return;const payload=JSON.parse(await input.files[0].text());const allowed=new Set(players.flatMap(k=>['actual','timeline'].map(field=>'members/'+people[k].uid+'/'+field)));if(!payload||typeof payload!=='object'||Object.keys(payload).length!==allowed.size||Object.keys(payload).some(k=>!allowed.has(k)))throw Error('v19 개인 행적 수정 전용 JSON만 적용할 수 있습니다.');for(const [key,val] of Object.entries(payload)){if(key.endsWith('/actual')&&(typeof val!=='string'||!val.trim()))throw Error('행적 문구 형식 오류');if(key.endsWith('/timeline')&&(!Array.isArray(val)||!val.length||val.some(r=>typeof r.time!=='string'||typeof r.body!=='string')))throw Error('타임라인 형식 오류');}if(!confirm('4명의 실제 행적과 타임라인 문구만 교체합니다. 기존에 직접 수정한 해당 문구는 덮어씁니다. 계속하시겠습니까?'))return;const data=(await get(ref(db,'members'))).val()||{},backup=Object.fromEntries(Object.keys(payload).map(path=>{const [,id,field]=path.split('/');return [path,data[id]?.[field]??null];}));const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));a.href=url;a.download='hudson-private-text-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);await update(ref(db),payload);notify('개인 행적 문구 업데이트 완료');}catch(e){fail(e);}};input.click();}
-async function uploadBelongingImage21(playerKey){if(role!=='admin')return;const uid=people[playerKey]?.uid;if(!uid)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{try{const file=input.files?.[0];if(!file)return;const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(Error('이미지를 읽지 못했습니다.'));r.readAsDataURL(file);});const patch={[`members/${uid}/belonging/image`]:dataUrl};const releaseKey=`${uid}_item`;if(all.public?.released?.belongings?.[releaseKey])patch[`public/released/belongings/${releaseKey}/image`]=dataUrl;if(all.public?.current?.owner===playerKey&&all.public?.event?.kind==='belongings')patch['public/current/image']=dataUrl;if(all.public?.event?.kind==='belongings'&&all.public?.event?.uid===uid)patch['public/event/card/image']=dataUrl;await update(ref(db),patch);notify(`${name(playerKey)} 소지품 이미지를 교체했습니다.`);}catch(err){fail(err);}};input.click();}
+async function uploadImage22(kind,key){if(role!=='admin')return;const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp,image/gif';input.onchange=async()=>{try{const file=input.files?.[0];if(!file)return;if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>8*1024*1024)throw Error('PNG, JPG, WEBP, GIF 이미지(8MB 이하)를 선택하세요.');const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(Error('이미지를 읽지 못했습니다.'));r.readAsDataURL(file);});await new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=()=>reject(Error('유효하지 않은 이미지입니다.'));im.src=dataUrl;});const data=(await get(ref(db,'/'))).val()||{},bag=kind==='bag',id=bag?people[key]?.uid:key,base=bag?data.members?.[id]?.belonging:data.private?.clues?.[id];if(!base)throw Error('교체할 카드를 찾지 못했습니다.');if(!confirm((base.title||key)+' 이미지를 교체하시겠습니까?'))return;const patch={},put=path=>patch[path]=dataUrl;put(bag?`members/${id}/belonging/image`:`private/clues/${id}/image`);if(!bag)for(const [u,m] of entries(data.members))if(m.clues?.[id])put(`members/${u}/clues/${id}/image`);const supplementalIds=bag?[]:entries(data.private?.supplemental).filter(([,v])=>v.clueId===id).map(([k])=>k);if(!bag)for(const k of supplementalIds)if(data.host?.supplementalReports?.[k]?.card)put(`host/supplementalReports/${k}/card/image`);const groups=bag?['belongings']:['round1','round2','supplemental'];for(const group of groups)for(const [k,c] of entries(data.public?.released?.[group]))if(bag?k===id+'_item':k===id||supplementalIds.includes(k))put(`public/released/${group}/${k}/image`);const ev=data.public?.event,match=ev&&(bag?ev.kind==='belongings'&&ev.uid===id:ev.kind!=='belongings'&&(ev.clueId===id||supplementalIds.includes(ev.clueId)));if(match){put('public/event/card/image');if(data.public?.current&&ev.kind!=='supplemental')put('public/current/image');}const d=data.ledDisplay;if(d&&(bag?d.view==='belonging'&&d.payload?.assetId===key:d.view==='clue'&&(d.payload?.assetId===id||supplementalIds.includes(d.payload?.assetId)))){put('ledDisplay/payload/image');patch['ledDisplay/id']=ledId();patch['ledDisplay/cue']=null;}const blob=new Blob([JSON.stringify({title:base.title,image:base.image||''})],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`hudson-image-backup-${key}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);await update(ref(db),patch);notify('이미지 교체 완료');}catch(err){fail(err);}};input.click();}
 
 
 function cueValue19(k){return cueDraft19[k]??all.host?.cueEdits?.[k]??cue17[k]??'';}
@@ -1205,7 +1222,7 @@ function secretAdminView(){
 }
 async function saveGrades(){if(role!=='admin'||stage()!=='vote2'||pub.secretOpen||pub.voteOpen)return;const config=all.private?.gameConfig;const culprit=config?.culprit;if(!players.includes(culprit))return notify('시나리오 설정 확인 필요');const counts=tally('vote2');if(isTie()||players.some(p=>!all.submissions?.[people[p].uid]?.vote2))return notify('최종 투표 결과를 먼저 확정하세요.');const verdict=players.reduce((a,b)=>counts[b]>counts[a]?b:a);const byTarget={}, scores={};for(const p of players)scores[p]={vote:p===culprit?(verdict!==culprit?5:0):(all.submissions[people[p].uid].vote2===culprit?5:0),other:0,own:0};for(const target of players){const answers={};let correctCount=0;for(const author of players.filter(p=>p!==target)){const answer=all.submissions?.[people[author].uid]?.secretAnswers?.[target]||'';const g=gradeDraft[author+':'+target]??all.private?.secretResults?.byTarget?.[target]?.answers?.[author]?.correct;if(answer&&typeof g!=='boolean')return notify('모든 제출 답안의 판정을 선택하세요.');const correct=!!answer&&g===true;answers[author]={answer,correct};if(correct){correctCount++;scores[author].other++;}}scores[target].own=correctCount===0?2:0;byTarget[target]={answers,correctCount,retentionPercent:[100,67,33,0][correctCount]};}for(const p of players)scores[p].total=scores[p].vote+scores[p].other+scores[p].own;const sorted=[...players].sort((a,b)=>scores[b].total-scores[a].total||scores[b].vote-scores[a].vote||scores[b].own-scores[a].own);const best=scores[sorted[0]];const winners=sorted.filter(p=>scores[p].total===best.total&&scores[p].vote===best.vote&&scores[p].own===best.own);await update(ref(db),{'private/secretResults':{byTarget,scores,winners,verdict},'host/secretResults':null,'host/secretTarget':'player1'});notify('판정 확정 완료 · 비밀 공개 단계에서 진행자에게 전송');}
 function scoreTable(result){return `<div class="tablewrap"><table><thead><tr><th>인물</th><th>범인 투표/회피</th><th>타인 비밀</th><th>비밀 유지</th><th>총점</th></tr></thead><tbody>${players.map(p=>{const s=result.scores[p];return `<tr><td>${esc(name(p))}</td><td>${s.vote}</td><td>${s.other}</td><td>${s.own}</td><td>${s.total}</td></tr>`;}).join('')}</tbody></table></div>${para('우승: '+result.winners.map(name).join(', '))}`;}
-function secretHostView(){if(stage()==='reveal'&&hostData.verdictInfo){const x=hostData.verdictInfo;return panel('진상 공개',para('최다 득표자: '+name(x.verdict)));}const res=hostData.secretResults;if(stage()==='finalResult'&&res)return panel('최종 결과',scoreTable(res));if(stage()!=='secretReveal'||!res)return '';const p=hostData.secretTarget||'player1';const t=res.byTarget[p];if(!t)return '';const shown=pub.secretDisplay?.name===name(p);const score=res.scores[p]||{vote:0,other:0,own:0,total:0};const rows=Object.entries(t.answers).map(([a,v])=>`<div class="secret-host-row"><strong>${esc(name(a))}</strong><p>${esc(v.answer||'미제출')}</p><small>${v.correct?'정답 처리 · +1점':'오답 처리 · +0점'}</small></div>`).join('');const summary=`<div class="secret-host-score"><div><b>범인/추리 점수</b><span>${score.vote}점</span></div><div><b>다른 사람 비밀 맞히기</b><span>${score.other}점</span></div><div><b>본인 비밀 유지</b><span>${score.own}점</span></div><div class="total"><b>현재 총점</b><span>${score.total}점</span></div></div>`;return panel(name(p)+' · 비밀 공개',para('본인에게 비밀을 직접 밝히도록 요청한 뒤 공개 버튼을 눌러 주세요.')+button('공개','secretShow','primary',shown)+(shown?summary+rows+para('다음 인물 이동은 제작진 화면에서 진행 단계를 제어해 주세요.'):''));}
+function secretHostView(){if(stage()==='reveal'&&hostData.verdictInfo){return panel('진상 공개',para('최다 득표자: '+name(hostData.verdictInfo.verdict)));}const res=hostData.secretResults;if(stage()==='finalResult'&&res)return panel('최종 결과',scoreTable(res));if(stage()!=='secretReveal'||!res)return '';const p=hostData.secretTarget||'player1',t=res.byTarget?.[p];if(!t||pub.secretDisplay?.name!==name(p))return '';return panel(name(p)+'의 비밀',Object.entries(t.answers||{}).map(([a,v])=>`<div class="secret-host-row"><strong>${esc(name(a))}의 답안</strong><p>${esc(v.answer||'미제출')}</p><small class="answer-verdict22 ${v.correct?'correct':'incorrect'}">${v.correct?'정답':'오답'}</small></div>`).join(''));}
 async function showRetention(){if(role!=='host'||stage()!=='secretReveal')return;const p=hostData.secretTarget;const t=hostData.secretResults?.byTarget?.[p];if(t)await set(ref(db,'public/secretDisplay'),{name:name(p),retentionPercent:t.retentionPercent,start:now()});}
 
 document.getElementById('ledFullscreen').onclick=()=>document.documentElement.requestFullscreen?.().catch(fail);
