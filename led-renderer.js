@@ -289,11 +289,10 @@ function animateRetention(scr,target,elapsed=0){
   const segments=[...gauge.querySelectorAll('.meter-segment')],value=gauge.querySelector('.meter-value');
   const end=Math.max(0,Math.min(100,Number(target)||0));
   function draw(n){value.textContent=String(n);segments.forEach((el,i)=>el.classList.toggle('off',i>=n));gauge.classList.toggle('low',n<=33);}
-  draw(100);
-  if(end===100){gauge.classList.add('perfect-pending');setTimeout(()=>{if(gauge.isConnected){gauge.classList.remove('perfect-pending');gauge.classList.add('perfect-confirmed');}},Math.max(0,2000-(Number(elapsed)||0)));return;}
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(end);return;}
+  draw(0);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(end);if(end===100)gauge.classList.add('perfect-confirmed');return;}
   const start=performance.now()-Math.max(0,Number(elapsed)||0);
-  function step(now){if(!gauge.isConnected){retentionTicker=null;return;}const t=Math.min(1,Math.max(0,(now-start-900)/4300));draw(Math.round(100+(end-100)*Math.pow(t,2.3)));if(t<1)retentionTicker=requestAnimationFrame(step);else retentionTicker=null;}
+  function step(now){if(!gauge.isConnected){retentionTicker=null;return;}const t=Math.min(1,Math.max(0,(now-start-900)/4300));draw(Math.round(end*Math.pow(t,2.3)));if(t<1)retentionTicker=requestAnimationFrame(step);else{retentionTicker=null;if(end===100)gauge.classList.add('perfect-confirmed');}}
   retentionTicker=requestAnimationFrame(step);
 }
 render=function(s){
@@ -383,7 +382,7 @@ window.renderHudsonLED=render;
     if(v==='vote')window.v42SetRevealSticky?.(n);
     if(v==='scoreResult')window.applyScorePhase?.(n,animate);
   }
-  function syncInvest(p){if(!['locationSelect','location'].includes(currView))return;let label=screen.querySelector('.live-investigator');if(!label){label=document.createElement('div');label.className='live-investigator';screen.append(label)}label.textContent=p.investigatorName?'조사자 · '+p.investigatorName:'조사 대기';const used=new Set(p.selected||[]);screen.querySelectorAll('[data-zone]').forEach(n=>{const taken=used.has(n.dataset.zone);n.classList.toggle('used',taken);n.disabled=taken;});}
+  function syncInvest(p){if(!['locationSelect','location'].includes(currView))return;const heading=screen.querySelector('.invest-header h1,.invest-head h1');if(heading){if(!heading.dataset.base19)heading.dataset.base19=heading.textContent;const text=(currView==='location'?heading.dataset.base19:'현장 조사')+(p.investigatorName?' • '+p.investigatorName:'');if(heading.textContent!==text)heading.textContent=text;}const used=new Set(p.selected||[]);screen.querySelectorAll('[data-zone]').forEach(n=>{const taken=used.has(n.dataset.zone);n.classList.toggle('used',taken);n.disabled=taken;});}
   function receive(message){const s=message.state;if(!s||s.schemaVersion!==1||!Object.hasOwn(labels,s.view))return;
     const key=String(s.id||'')+'|'+s.stage+'|'+s.view;const p=s.payload||{};const n=Number(s.step)||0;
     clockState=message.timer||{};serverOffset=Number(message.offset)||0;
@@ -391,7 +390,7 @@ window.renderHudsonLED=render;
       // Mutate only the live payload, leaving the local CG source untouched.
       state={schemaVersion:1,stage,view,payload:{...p,highlightStep:0,seconds:clockState.running?Math.max(0,Math.ceil((Number(clockState.end)-Date.now()-serverOffset)/1000)):Number(clockState.remaining)||0}};
       if(view==='retention')state.payload.elapsed=Math.max(0,Date.now()+serverOffset-(Number(p.start)||Date.now()+serverOffset));
-      window.v42ResetRevealSticky?.();render(state);if(view==='truth'&&p.isCulprit){const stamp=document.createElement('span');stamp.className='culprit-stamp17';stamp.textContent='범인';screen.querySelector('.suspect-name')?.append(stamp);}stopVoteClock();lastStep=-1;setStep(state,n,false);lastStep=n;
+      window.v42ResetRevealSticky?.();render(state);if(view==='truth'&&p.isCulprit){const stamp=document.createElement('span');stamp.className='culprit-stamp17';stamp.textContent='범인';screen.querySelector('.suspect-name')?.append(stamp);}if(view==='truth'){const fit=()=>{if(currView!=='truth')return;const box=screen.querySelector('.suspect-info'),story=screen.querySelector('.truth44-story');if(!box||!story)return;let size=1.48;story.style.fontSize=size+'cqw';for(let j=0;j<22&&box.scrollHeight>box.clientHeight+1;j++){size-=.025;story.style.fontSize=size+'cqw';}};fit();document.fonts?.ready.then(fit);}stopVoteClock();lastStep=-1;setStep(state,n,false);lastStep=n;
     }else if(n!==lastStep){setStep(state,n,true);lastStep=n;}
     syncInvest(p);syncClock();
   }

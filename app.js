@@ -79,7 +79,7 @@ const zoneNames = {"A1": "응접 탁자", "A2": "벽난로", "A3": "서류함", 
 const locationDescriptions = {"A": "오브리가 경매 업무를 보는 호화로운 사무실.", "B": "유서 깊은 그랜드 갈라 홀의 입구. 경비가 삼엄하다.", "C": "그랜드 갈라 홀과 연결된 테라스. 앉아서 쉴 수 있다.", "D": "경매와 공연이 진행되는 경매장 무대. 공연 전까지 출입이 자유롭다."};
 let noticeTimer = 0;
 let versionTimer = 0;
-let dismissedPopup = '', heldPopup=null;
+let dismissedPopup = '', heldPopup=null, inspectCard19=null;
 let working = false;
 let resetting = false;
 let ledDisplay={}, ledSyncQueued=false, adminTab='game', previewOn=true, stageBusy=false, gradeTarget='player1', hostPane='public', cuePage=0;
@@ -100,7 +100,7 @@ const button = (label, act, cls = '', disabled = false) => `<button class="${cls
 const panel = (title, body, cls = '') => `<section class="paper panel ${cls}"><h2>${esc(title)}</h2>${body}</section>`;
 const ownerKeyFromUid = targetUid => entries(people).find(([, v]) => v.uid === targetUid)?.[0] || '';
 const nextPhase = key => phases[phaseKeys[phaseKeys.indexOf(key) + 1]] || '종료';
-const focusFor = key => ({ waiting: 'info', briefing: 'public', alibi: 'info', logs: 'public', investigate: 'action', round1: 'clues', vote1: 'action', belongings: 'bag', round2: 'clues', defense: 'public', vote2: 'action', reveal: 'info' }[key] || 'info');
+const focusFor = key => ({ waiting: 'info', briefing: 'public', alibi: 'info', logs: 'info', investigate: 'action', round1: 'clues', vote1: 'action', belongings: 'bag', round2: 'clues', defense: 'public', vote2: 'action', reveal: 'info' }[key] || 'info');
 const publicSectionFor = key => ({ briefing: 'brief', logs: 'logs', defense: 'released', round1: 'released', belongings: 'released', round2: 'released' }[key] || 'brief');
 const activeTurnKey = () => pub.investigation?.active || '';
 
@@ -129,7 +129,7 @@ function stop() {
   offs.forEach(off => off());
   offs = [];
   uid = '';document.body.classList.remove('staff-active');
-  cuePreview='';chatData={};document.getElementById('staffChat').hidden=true;document.getElementById('staffChatInput').value='';
+  cuePreview='';cueEditing19='';cueDraft19={};cueHist19={};chatData={};document.getElementById('staffChat').hidden=true;document.getElementById('staffChatInput').value='';
   ledDisplay={};adminTab='game';previewOn=false;document.body.classList.remove('led-live');const lt=document.getElementById('ledTools');if(lt)lt.hidden=true;const cp=document.getElementById('cgPreview');if(cp){cp.hidden=true;cp.replaceChildren();}
   online = false;
   ready = false;
@@ -149,7 +149,7 @@ function stop() {
   voteSubmitting = false;
   secretDraft={};gradeDraft={};secretBusy=false;
   lastFocus = '';
-  dismissedPopup = '';heldPopup=null;
+  dismissedPopup = '';heldPopup=null;inspectCard19=null;
   pendingAnchor = '';
   recordFlashAt = 0;
 }
@@ -211,7 +211,7 @@ function tick() {
   });
 
   if(pub.event)heldPopup=pub.event;
-  const event = heldPopup;
+  const event = inspectCard19||heldPopup;
   const eventKey = event ? `${epoch}:${event.id}:${event.until}` : '';
   const show = !!(!(role==='led'&&['secretReveal','finalResult'].includes(stage())) && uid && event && dismissedPopup !== eventKey && players.includes(role));
   const popup = document.querySelector('#popup');
@@ -263,17 +263,20 @@ function logRows() {
 
 function releasedCards(groupKey) {
   const source = pub.released?.[groupKey] || {};
-  const list = entries(source).filter(([, card]) => publicFilter === 'all' || card.owner === publicFilter).map(([, card]) => clueCard(card));
+  const list = entries(source).filter(([, card]) => publicFilter === 'all' || card.owner === publicFilter).map(([id, card]) => `<div class="public-card19" data-act="inspectCard:${esc(groupKey)}:${esc(id)}" role="button" tabindex="0" aria-label="${esc(card.title)} 확대">${clueCard(card)}</div>`);
   return list.length ? list.join('') : empty('아직 공개된 정보가 없습니다.');
 }
 
 function publicInfo() {
   const nav = `<div class="subnav publicnav ${entries(pub.revealedTruth).length?'four':''}">${[
     ...(role==='host'?[]:[['brief', '사건 브리핑']]),
-    ['logs', '알리바이·출입 기록'],
-    ['released', '공개 단서'], ...(entries(pub.revealedTruth).length?[['truth','진상 공개']]:[])
+    ...(role==='host'?[['profiles','공개 프로필']]:[]), ['logs', '알리바이·출입 기록'],
+    ['released', '공개 단서'], ...(role==='host'?[['bags','공개 소지품']]:[]), ...((role==='host'||entries(pub.revealedTruth).length)?[['truth','진상 공개']]:[])
   ].map(([k, label]) => button(label, `publicSection:${k}`, publicSection === k ? 'active' : '')).join('')}</div>`;
 
+  if(publicSection==='profiles'&&role==='host')return nav+players.map(k=>panel(name(k),para(introductions20[k].join(' ')))).join('');
+  if(publicSection==='bags'&&role==='host')return nav+panel('공개 소지품',releasedCards('belongings'));
+  if(publicSection==='truth'&&!entries(pub.revealedTruth).length)return nav+empty('아직 공개된 진상이 없습니다.');
   if(publicSection==='truth'&&entries(pub.revealedTruth).length)return nav+entries(pub.revealedTruth).map(([k,t])=>`<section class="paper panel truth-public"><h2>${esc(name(k))}${t.isCulprit?'<span class="culprit-stamp">범인</span>':''}</h2>${para(t.body)}</section>`).join('');
   if (publicSection === 'brief') {
     return nav + panel('사건 브리핑', pub.briefing ? para(pub.briefing) : empty('브리핑 정보가 아직 없습니다.'));
@@ -281,7 +284,7 @@ function publicInfo() {
 
   if (publicSection === 'logs') {
     const alibis = entries(pub.logs).length
-      ? `<div class="log-board">${entries(pub.logs).map(([k, data]) => `<article class="alibi"><div class="helper-line"><strong>${esc(name(k))}</strong></div><p>${esc((k==='player4'?shortLucio17:data.alibi) || '')}</p></article>`).join('')}</div>`
+      ? `<div class="log-board">${entries(pub.logs).map(([k, data]) => `<article class="alibi"><div class="helper-line"><strong>${esc(name(k))}</strong></div><p>${esc(data.alibi || '')}</p></article>`).join('')}</div>`
       : empty('알리바이가 아직 공개되지 않았습니다.');
     return nav + panel('알리바이', alibis) + panel('출입 기록', logRows());
   }
@@ -312,23 +315,20 @@ function requestButton(kind, id, label = '공개하기') {
   return button(label, `request:${kind}:${id}`, 'primary', req?.status === 'pending' || req?.status === 'approved');
 }
 
+const introductions20={"player1": ["47세, 사업가 둠피스트다.", "오늘 경매에 출품된 프리즘의 소유주이기도 하지. 오브리와는 5년 정도 거래해 왔다. 제멋대로인 구석은 있었지만, 사업 수완은 나쁘지 않았지. 오늘 경매에도 꽤 기대를 걸고 있었는데, 일이 이렇게 됐군."], "player2": ["30세, 보석 감정사 시메트라입니다.", "제 분야에서만큼은 누구보다 정확하다고 자부해요. 이번 경매에 출품된 프리즘 역시 제가 감정한 보석이에요. 제 이름이 걸린 경매인 만큼 완벽하게 진행되길 바랐는데, 유감이네요."], "player3": ["35세, 경호 책임자 위도우메이커다.", "오브리와는 오늘 처음 만났어. 의뢰인과 사적인 관계를 맺는 취미는 없거든. 난 그저 의뢰받은 일을 하러 왔을 뿐이야."], "player4": ["안녕하세요! 28살, DJ 루시우예요.", "DJ로 활동하면서 아이들을 위한 음악 쉼터를 운영하고 있어요. 오늘은 경매장 공연을 맡아서 왔고요. 마르셀과는 친한 사이였어요. 제가 운영하는 쉼터를 유일하게 지원해 준 친구였거든요. 이런 일이 생기다니… 정말 안타깝네요."]};
+const alibis20={"player1": "오늘은 19시 40분쯤 오브리의 사무실에 들러 경매 순서를 확인하고 이후에는 테라스에서 사업 관련 서류를 검토하고 있었다. 경매가 시작되기를 마냥 기다리고 있을 만큼 한가한 사람은 아니라서 말이야.", "player2": "오늘 20시쯤 오브리 씨의 사무실에서 감정서에 관한 이야기를 나눴어요. 이후에는 바에 있었는데, 잔들이 제멋대로 놓여 있더군요. 간격과 방향을 맞춰 정리하다 보니 시간이 좀 흘렀어요.\n그러다 20시 50분쯤 감정서를 최종 확인하기 위해 사무실에 다시 들렀습니다.\n제 이름이 들어간 서류에 실수가 있어서는 안 되니까요.", "player3": "20시부터 21시까지는 경매장 입구에서 근무했어.", "player4": "오늘은 공연 준비를 하고 있었어요. 7시 20분쯤 공연 관련 사항을 확인하러 마르셀의 사무실에 들렀다가 25분쯤 나왔어요. 8시 20분쯤에는 음악을 틀어 놓고 경매장 내부 음향 점검을 하러 돌아다녔어요. 45분쯤 부스로 돌아와 공연 준비를 마저 했어요."};
 function infoView() {
  const facts=Array.isArray(member.facts)?member.facts:[];
- const actual=String(member.actual||'').split(/\n+/).map(t=>t.trim()).filter(Boolean);
  const flashElapsed=Date.now()-recordFlashAt;
  const flash=recordFlashAt && flashElapsed<1800 ? ' record-flash' : '';
- return `<section id="recordbox" class="paper panel" style="--flash-delay:-${Math.max(0,Math.min(1800,flashElapsed))}ms"><h2>인물 기록</h2><h1>${esc(person.name)}</h1><div class="leadrole">${para(member.role)}</div></section>`
- +panel('개인 타임라인',timeline(member.timeline))
- +`<section id="alibibox" class="paper panel${flash}" style="--flash-delay:-${Math.max(0,Math.min(1800,flashElapsed))}ms"><h2>알리바이</h2>${para(role==='player4'?shortLucio17:member.alibi)}</section>`
- +(entries(member.claimedTimeline).length?panel('주장할 알리바이',timeline(member.claimedTimeline)):'')
- +panel('실제 행적',`${actual.length?`<ul class="actual-list">${actual.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:empty()}`)
+ return `<section id="recordbox" class="paper panel${stage()==='alibi'?flash:''}" style="--flash-delay:-${Math.max(0,Math.min(1800,flashElapsed))}ms"><h2>인물 기록</h2><h1>${esc(person.name)}</h1><div class="leadrole">${para(member.role)}</div></section>`
+ +`<section id="introbox" class="paper panel${stage()==='alibi'?flash:''}" style="--flash-delay:-${Math.max(0,Math.min(1800,flashElapsed))}ms"><h2>자기소개</h2>${para(introductions20[role]?.[0])}<p class="intro-direction20">(고개를 들어 정면 응시)</p>${para(introductions20[role]?.[1])}</section>` +`<section id="alibibox" class="paper panel${stage()==='logs'?flash:''}" style="--flash-delay:-${Math.max(0,Math.min(1800,flashElapsed))}ms"><h2>알리바이</h2>${para(alibis20[role]||member.alibi)}</section>`
  +panel('비밀',para(member.secret)+(member.goal?`<h3>역할 목표</h3>${para(member.goal)}`:''))
- +panel('내가 알고 있는 사실',facts.length?`<ul class="facts">${facts.map(([t,b])=>`<li><strong>${esc(t)}</strong>${para(b)}</li>`).join('')}</ul>`:para(member.known))
-
  +`<section id="storybox" class="paper story ${stage()==='reveal'?'highlight':''}"><h2>과거 및 범행 동기</h2>${para(member.story?.past)}</section>`;
 }
+function personalTimeline19(){const actual=String(member.actual||'').split(/\n+/).map(t=>t.trim()).filter(Boolean);const facts=Array.isArray(member.facts)?member.facts:[];return panel('개인 타임라인',timeline(member.timeline))+(entries(member.claimedTimeline).length?panel('가짜 타임라인',timeline(member.claimedTimeline)):'')+panel('실제 행적',actual.length?`<ul class="actual-list">${actual.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:empty())+panel('내가 알고 있는 사실',facts.length?`<ul class="facts">${facts.map(([t,b])=>`<li><strong>${esc(t)}</strong>${para(b)}</li>`).join('')}</ul>`:para(member.known));}
 
-const shortLucio17='“안녕하세요, 루시우예요! 28살 DJ이고 아이들을 위한 음악 쉼터를 운영해요. 마르셀은 쉼터를 유일하게 지원해 준 친구였어요. 오늘 7시 20분쯤 공연 관련 사항을 확인하러 사무실에 들렀다가 25분쯤 나왔어요. 8시 20분쯤 음악을 틀어 놓고 경매장 음향을 점검했고, 45분쯤 부스로 돌아와 공연 준비를 마저 했어요.”';
+const shortLucio17='“안녕하세요, 루시우예요! 28살 DJ이고 아이들을 위한 음악 쉼터를 운영해요. 마르셀은 쉼터를 유일하게 지원해 준 친구였어요. 이런 일이 생기다니… 정말 안타깝네요. 오늘 7시 20분쯤 공연 관련 사항을 확인하러 사무실에 들렀다가 25분쯤 나왔어요. 8시 20분쯤 음악을 틀어 놓고 경매장 음향을 점검했고, 45분쯤 부스로 돌아와 공연 준비를 마저 했어요.”';
 function bagView(){return `<section id="belongingsbox" class="paper panel"><h2>내 소지품</h2>${member.belonging?clueCard(member.belonging,stage()==='belongings'?requestButton('belongings','item'):''):empty()}</section>`;}
 function cluesView() {
   const clueEntries = entries(member.clues || {});
@@ -412,10 +412,10 @@ function actionsView() {
 }
 
 function playerTabs() {
- return `<nav class="tabs">${[['info','내 정보'],['bag','소지품'],['clues','내 단서'],['public','공개 정보'],...(['investigate','vote1','vote2'].includes(stage())?[['action',stage()==='investigate'?'현장 조사':stage()==='vote2'?'투표·비밀':'투표']]:[])].map(([k,t])=>button(t,'tab:'+k,tab===k?'active':'')).join('')}</nav>`;
+ return `<nav class="tabs ${['investigate','vote1','vote2'].includes(stage())?'has-action':''}">${['investigate','vote1','vote2'].includes(stage())?button(stage()==='investigate'?'현장 조사':stage()==='vote2'?'최종 투표 · 비밀 추리':'1차 투표','tab:action','action-tab '+(tab==='action'?'active':'')):''}<div class="nav19">${[['info','내 정보'],['bag','소지품'],['timeline','행적'],['clues','내 단서'],['public','공개 정보']].map(([k,t])=>button(t,'tab:'+k,tab===k?'active':'')).join('')}</div></nav>`;
 }
 
-function playerView() { const content=tab==='bag'?bagView():tab==='clues'?cluesView():tab==='public'?publicInfo():tab==='action'&&['investigate','vote1','vote2'].includes(stage())?actionsView():infoView();return `<div class="content">${content}</div>${playerTabs()}`; }
+function playerView() { const content=tab==='timeline'?personalTimeline19():tab==='bag'?bagView():tab==='clues'?cluesView():tab==='public'?publicInfo():tab==='action'&&['investigate','vote1','vote2'].includes(stage())?actionsView():infoView();return `<div class="content">${content}</div>${playerTabs()}`; }
 
 function tally(kind) {
   const counts = Object.fromEntries(players.map(k => [k, 0]));
@@ -435,7 +435,7 @@ function resultsPanel() {
   return panel('1차 투표 현황', make('vote1')) + panel('최종 투표 현황', make('vote2'));
 }
 
-const cue17={"waiting": "출연진 접속 확인 후 시작합니다.", "briefing": "유서 깊은 그랜드 갈라 홀.\n\n유명 경매사 마르셀 오브리는 자신의 마지막 자선 경매를\n\n알리는 초대장을 보냈습니다.\n\n“오늘 밤, 특별히 발표할 것이 있습니다.”\n\n탐정 허드슨 역시 이 말과 함께 초대받았죠.\n\n밤 9시, 경매의 하이라이트인 특별한 보석 ‘프리즘’이\n\n공개될 예정이었습니다.\n\n하지만 경매 시작 시간이 지나도 오브리는 나타나지 않았습니다.\n\n밤 9시 10분경, 오브리를 데리러 사무실을 찾은 허드슨이\n\n마주한 것은 숨진 채 발견된 오브리와\n\n흔적도 없이 사라진 프리즘.\n\n허드슨은 경매장에 남은 네 명의 용의자와 함께\n\n사건 현장을 조사하기로 합니다.\n\n사건 현장은 오브리 씨의 사무실입니다\n\n명확한 사인은 아직 밝혀지지 않았지만\n\n피해자는 후두부에 상처를 확인할 수 있었고요.\n\n무슨 일이 있었는지 방 안은 난장판이었는데\n\n책상 위는 수상할 정도로 깔끔하게 정돈되어 있었습니다.", "alibi": "(몰입감을 위한 탐정 롤플레잉)\n\n자, 이제 여기 계신 용의자 분들의 소개를 한 번씩 들어볼까요?\n\n(순서대로 지목)", "logs": "일단 오늘 오브리 씨의 사무실을 방문한 사람들이 많더라고요.\n\n사무실 출입 기록을 같이 보실까요?\n\n오브리 씨의 사무실은 카드 또는 내부 버튼을 통해 방문 가능하고요\n\n나가는 건 반드시 내부 버튼을 눌러야 나갈 수 있습니다.\n\n사무실 출입문은 단 하나로, 다른 출구는 없었습니다.\n\n그럼 먼저 루시우 씨, 8시 20분에 방문해서 무슨 얘기를 하셨나요?\n\n그리고 나가서 뭘 하셨나요?\n\n(다른 사람들 알리바이까지 진행.)\n\n8시 20분엔 내부에서 문을 열어줬네요?", "investigate": "이제 현장에서 단서를 찾아볼까요?\n\n4개의 장소에서 각자 2개의 조사 지점을 선택하면 되는데요,\n\n조사 지점은 중복 선택 불가능합니다. \n\n(장소는 상관없음)\n\n(앉은 순서대로 지목)", "round1": "각자 확보한 단서 중 1개를 선택해서 공개하겠습니다.\n\n단서 하나 당 3분씩 다같이 추리를 진행할게요.\n\n**씨 부터 공개하고 읽어주세요.\n\n(공개되면 타이머 시작 버튼 누르기)", "vote1": "어느 정도 감이 오셨나요?\n\n투표 진행하겠습니다. 30초 안에 범인이라고 의심되는 사람을 골라주세요\n\n(화면에 나오는 한명씩 결과 확인)", "belongings": "**씨가 가장 의심스러운 사람으로 뽑혔는데요\n\n먼저 소지품을 검사해보겠습니다. 가진 거 다 꺼내세요", "round2": "이제 아직 공개하지 않은 단서 하나씩 공개하겠습니다.\n\n(단서 별 마지막 토론 5분씩)", "defense": "이제야 누군지 알겠네요.\n\n다들 감 잡으셨죠?\n\n마지막 변론 듣고 최종 투표 진행하겠습니다.\n\n(한명씩 변론)", "vote2": "여기 계신 분들 대부분 범죄자이신 거 같은데\n\n최종 투표와 동시에 이 사건에서 다른 사람들이 숨기고 있는 비밀을 밝혀주셔야합니다. \n\n투표하고 한명 씩 쓰시면 돼요, 시간은 3분! 준비 되셨죠?\n\n(준비되면 타이머 시작)\n\n끝! 다들 손 떼세요!\n(동률일 시, 누구와 누구가 동률인지 발표하고 재투표 안내)\n\n개별 스토리 공개하기 전까지, 본인이 범인인지 말하면 안됩니다", "reveal": "(최종 투표 결과 화면을 보고 최다 투표자 지목)\n\n마르셀 오브리 살인 사건의 범인은 바로... N표를 받은 ** 당신이야!\n\n범인이 맞는지 **씨 스토리 읽어주시죠\n\n(최다 득표자 스토리 공개)\n\n(아닐 시, 범인 스토리 공개: 아니에요? 그럼 누구에요?)\n\n(다른 사람 스토리 공개: **씨는 무슨 내용이었어요?)\n\n네, 이렇게 범인을 맞춘 **씨, **씨는 5점 획득하셨고요,\n\n범인으로 체포된 **씨는 0점 or 의심 받지 않은 **씨는 5점을 획득했습니다.", "secretReveal": "뭐 어쨌든 여기 범죄자 아닌 사람이 없으니까~\n\n비밀을 공개해볼까요?\n\n가장 많이 투표를 받았던 **씨부터 비밀을 얼마나 잘 유지하셨는지 확인해볼게요\n\n(LED: 비밀 유지율 보며 리액션)\n\n비밀이 뭐였죠?\n\n(답변 듣기)", "finalResult": "**씨 비밀 맞히기는 ~씨, ~씨 성공하셨고요 각자 +1점\n\n**씨는 비밀 유지 실패하셔서 0점 입니다\n\n(다른 출연진까지 반복)\n\n이렇게 해서 총 **씨 N점, **씨 N점~ (총 획득 점수 정리)\n\n해서 **씨가 가장 N점으로 가장 많은 점수를 획득했습니다! 와아~\n\n**씨 소감 한마디 부탁드려요.\n\n(듣기)\n\n오늘 범인이셨던 **씨는 어떠셨어요?\n\n(듣기)\n\n다른 분들은 재밌으셨나요?\n\n(나머지 두명 듣기)\n\n함께해주신 제타 선수 분들 너무 감사드리고요\n\n인게임에서 허드슨의 탐정 수첩 이벤트를 진행하고 있으니까 많은 관심 부탁드립니다!\n\n그럼 저희 같이 인사하면서 끝낼까요?\n\n지금까지 슈팅스타였습니다! 안녕~"};
+const cue17={"waiting": "출연진 접속 확인 후 시작합니다.", "briefing": "유서 깊은 그랜드 갈라 홀.\n\n유명 경매사 마르셀 오브리는 자신의 마지막 자선 경매를 알리는 초대장을 보냈습니다.\n\n“오늘 밤, 특별히 발표할 것이 있습니다.”\n\n탐정 허드슨 역시 이 말과 함께 초대받았죠.\n\n밤 9시, 경매의 하이라이트인 특별한 보석 ‘프리즘’이 공개될 예정이었습니다.\n\n하지만 경매 시작 시간이 지나도 오브리는 나타나지 않았습니다.\n\n밤 9시 10분경, 오브리를 데리러 사무실을 찾은 허드슨이 마주한 것은 숨진 채 발견된 오브리와 흔적도 없이 사라진 프리즘.\n\n허드슨은 경매장에 남은 네 명의 용의자와 함께 사건 현장을 조사하기로 합니다.\n\n사건 현장은 오브리 씨의 사무실입니다\n\n명확한 사인은 아직 밝혀지지 않았지만 피해자는 후두부에 상처를 확인할 수 있었고요.\n\n무슨 일이 있었는지 방 안은 난장판이었는데 책상 위는 수상할 정도로 깔끔하게 정돈되어 있었습니다.", "alibi": "(몰입감을 위한 탐정 롤플레잉)\n\n자, 이제 여기 계신 용의자 분들의 소개를 한 번씩 들어볼까요?\n\n어떤 일을 하시는지, 오늘 경매장에는 어떤 이유로 오셨는지 말씀해 주세요.\n\n(둠피스트부터 지목)", "logs": "일단 오늘 오브리 씨의 사무실을 방문한 사람들이 많더라고요.\n\n사무실 출입 기록을 같이 보실까요?\n\n오브리 씨의 사무실은 카드 또는 내부 버튼을 통해 방문 가능하고요\n\n나가는 건 반드시 내부 버튼을 눌러야 나갈 수 있습니다.\n\n사무실 출입문은 단 하나로, 다른 출구는 없었습니다.\n\n그럼 각자 오늘 경매장에서 무엇을 하셨는지 이야기해 주시죠.\n\n먼저 루시우 씨, 8시 20분에 방문해서 무슨 얘기를 하셨나요?\n\n그리고 나가서 뭘 하셨나요?\n\n(다른 사람들 알리바이까지 진행.)\n\n8시 20분엔 내부에서 문을 열어줬네요?", "investigate": "이제 현장에서 단서를 찾아볼까요?\n\n4개의 장소에서 각자 2개의 조사 지점을 선택하면 되는데요,\n\n조사 지점은 중복 선택 불가능합니다. \n\n(장소는 상관없음)\n\n(앉은 순서대로 지목)", "round1": "각자 확보한 단서 중 1개를 선택해서 공개하겠습니다.\n\n단서 하나 당 3분씩 다같이 추리를 진행할게요.\n\n**씨 부터 공개하고 읽어주세요.\n\n(공개되면 타이머 시작 버튼 누르기)", "vote1": "어느 정도 감이 오셨나요?\n\n투표 진행하겠습니다. 30초 안에 범인이라고 의심되는 사람을 골라주세요\n\n(화면에 나오는 한명씩 결과 확인)", "belongings": "**씨가 가장 의심스러운 사람으로 뽑혔는데요\n\n먼저 소지품을 검사해보겠습니다. 가진 거 다 꺼내세요", "round2": "이제 아직 공개하지 않은 단서 하나씩 공개하겠습니다.\n\n(단서 별 마지막 토론 5분씩)", "defense": "이제야 누군지 알겠네요.\n\n다들 감 잡으셨죠?\n\n마지막 변론 듣고 최종 투표 진행하겠습니다.\n\n(한명씩 변론)", "vote2": "여기 계신 분들 대부분 범죄자이신 거 같은데\n\n최종 투표와 동시에 이 사건에서 다른 사람들이 숨기고 있는 비밀을 밝혀주셔야합니다. \n\n투표하고 한명 씩 쓰시면 돼요, 시간은 3분! 준비 되셨죠?\n\n(준비되면 타이머 시작)\n\n끝! 다들 손 떼세요!\n(동률일 시, 누구와 누구가 동률인지 발표하고 재투표 안내)\n\n개별 스토리 공개하기 전까지, 본인이 범인인지 말하면 안됩니다", "reveal": "(최종 투표 결과 화면을 보고 최다 투표자 지목)\n\n마르셀 오브리 살인 사건의 범인은 바로... N표를 받은 ** 당신이야!\n\n범인이 맞는지 **씨 스토리 읽어주시죠\n\n(최다 득표자 스토리 공개)\n\n(아닐 시, 범인 스토리 공개: 아니에요? 그럼 누구에요?)\n\n(다른 사람 스토리 공개: **씨는 무슨 내용이었어요?)\n\n네, 이렇게 범인을 맞춘 **씨, **씨는 5점 획득하셨고요,\n\n범인으로 체포된 **씨는 0점 or 의심 받지 않은 **씨는 5점을 획득했습니다.", "secretReveal": "뭐 어쨌든 여기 범죄자 아닌 사람이 없으니까~\n\n비밀을 공개해볼까요?\n\n가장 많이 투표를 받았던 **씨부터 비밀을 얼마나 잘 유지하셨는지 확인해볼게요\n\n(LED: 비밀 유지율 보며 리액션)\n\n비밀이 뭐였죠?\n\n(답변 듣기)", "finalResult": "**씨 비밀 맞히기는 ~씨, ~씨 성공하셨고요 각자 +1점\n\n**씨는 비밀 유지 실패하셔서 0점 입니다\n\n(다른 출연진까지 반복)\n\n이렇게 해서 총 **씨 N점, **씨 N점~ (총 획득 점수 정리)\n\n해서 **씨가 가장 N점으로 가장 많은 점수를 획득했습니다! 와아~\n\n**씨 소감 한마디 부탁드려요.\n\n(듣기)\n\n오늘 범인이셨던 **씨는 어떠셨어요?\n\n(듣기)\n\n다른 분들은 재밌으셨나요?\n\n(나머지 두명 듣기)\n\n함께해주신 제타 선수 분들 너무 감사드리고요\n\n인게임에서 허드슨의 탐정 수첩 이벤트를 진행하고 있으니까 많은 관심 부탁드립니다!\n\n그럼 저희 같이 인사하면서 끝낼까요?\n\n지금까지 슈팅스타였습니다! 안녕~"};
 function scriptText() {
   return hostData.scripts?.[stage()] || `진행 멘트 준비 중 · 현재 단계는 ${phases[stage()] || stage()}입니다.`;
 }
@@ -446,10 +446,10 @@ function supplementalHostView() {
  return panel('보조탐정 추가 조사 보고',reports.map(([id, report])=>`<div class="cue-note supplemental-report"><strong>${esc(report.sender || '보조탐정')} · ${pub.released?.supplemental?.[id] ? '공개 완료' : pub.event?.kind === 'supplemental' && pub.event?.clueId === id ? '공개 중' : '진행자 전용 · 출연진 미공개'}</strong>${para(report.announcement)}${clueCard(report.card)}</div>`).join(''));
 }
 function hostView() {
- const key=cuePreview||stage(), script=cue17[key]||'';
- const nav=phaseKeys.map((k,i)=>button(String(i).padStart(2,'0')+' · '+phases[k],'cueSelect:'+k,(stage()===k?'live-phase ':'')+(key===k?'active':''))).join('');
- const cue=`<div class="cue-head"><div class="tools">${button('‹','cuePrev')}${button('현재 단계','cueCurrent')}${button('›','cueNext')}</div><strong>${esc(phases[key])}</strong></div><div class="cue v15-cue">${script.split(/\n+/).map(x=>`<p class="${x.trim().startsWith('(')?'v15-direction':'v15-line'}">${esc(x)}</p>`).join('')}</div>${hostTimerPanel()}`;
- const ops=supplementalHostView()+(['vote1','vote2','reveal'].includes(stage())?resultsPanel():'')+secretHostView();
+ const key=cuePreview||stage(), script=hostData.cueEdits?.[key]??cue17[key]??'';
+ const nav=phaseKeys.map((k,i)=>button(String(i).padStart(2,'0')+' · '+({round1:'1차 단서 토론',round2:'2차 단서 토론',vote2:'최종 투표·비밀'}[k]||phases[k]),'cueSelect:'+k,(stage()===k?'live-phase ':'')+(key===k?'active':''))).join('');
+ const cue=`<div class="cue-head">${button('‹','cuePrev')}<strong>${esc(phases[key])}</strong>${button('›','cueNext')}</div>${key==='belongings'&&hostData.belongingOrder?.length?`<div class="order19"><b>소지품 공개 순서</b><p>${hostData.belongingOrder.map(name).map(esc).join(' → ')}</p></div>`:''}<div class="cue v15-cue">${script.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>`<p class="${x.startsWith('(')?'v15-direction':'v15-line'}">${esc(x)}</p>`).join('')}</div>${hostTimerPanel()}`;
+ const ops=(stage()==='investigate'?panel('조사 현황',para(activeTurnKey()?name(activeTurnKey())+' 조사 중':'조사 대기')+para('확보된 단서 '+Object.keys(pub.claims||{}).length+'개')):'')+supplementalHostView()+(['vote1','vote2','reveal'].includes(stage())?resultsPanel():'')+secretHostView();
  if(publicSection==='brief')publicSection='logs';
  return `<div class="content"><div class="hostgrid"><aside class="host-phases">${nav}</aside><div class="host-cue-col">${panel('진행 큐시트',cue)}</div><div class="host-info-col"><div class="admin-tabs">${button('공개 정보','hostPane:public',hostPane==='public'?'primary':'')}${button('진행 정보','hostPane:ops',hostPane==='ops'?'primary':'')}</div><div class="staff-workbody">${hostPane==='public'?publicInfo():ops||empty('추가 진행 정보 없음')}</div></div></div></div>`;
 }
@@ -496,8 +496,9 @@ function controlsView() {
     + panel('타이머', `<div class="timer-controls">${button('30초', 'timer:30')}${button('3분', 'timer:180')}${button('5분', 'timer:300')}${button('시작', 'start', 'primary')}${button('일시정지', 'pause')}${button('초기화', 'reset')}</div><p class="muted" style="margin-top:12px">20초 이하 주황 · 10초 이하 빨강 / 투표는 시간이 끝나도 단계가 유지되는 동안 계속 가능합니다.</p>`);
 }
 
+function cueSettings20(){const k=cueAdmin20;return panel('진행자 큐시트 관리',`<div class="tools cue-manage20">${phaseKeys.map((x,i)=>button(String(i).padStart(2,'0')+' '+phases[x],'cueAdmin:'+x,x===k?'primary':'')).join('')}</div><textarea id="cueEditor19" class="cue-editor19" aria-label="큐시트 편집">${esc(cueValue19(k))}</textarea><div class="tools">${button('↶','cueUndo','',!cueHist19[k]?.undo.length)}${button('↷','cueRedo','',!cueHist19[k]?.redo.length)}${button('초기화','cueReset')}${button('수정 전송','cueSave','primary')}</div>`);}
 function utilityView() {
-  return `<details class="panel"><summary>보조 제어 · 비상 복구 / 테스트 설정</summary><div class="tiny-buttons" style="margin-top:14px">${['info', 'clues', 'public', 'action'].map((k, i) => button(['내 정보', '내 단서', '공개 정보', '조사·투표'][i], `focus:${k}`)).join('')}</div><p class="muted" style="margin:12px 0">진행 단계가 원칙적으로 화면을 자동 전환합니다. 이 버튼은 비상 상황에서만 사용하세요.</p><div class="access-grid">${links()}</div><div style="margin-top:12px">${button('전체 테스트 초기화', 'seed', 'danger', resetting)}</div></details>`;
+  return cueSettings20()+`<section class="paper panel"><h2>보조 제어 · 비상 복구 / 테스트 설정</h2><div class="tiny-buttons" style="margin-top:14px">${['info', 'clues', 'public', 'action'].map((k, i) => button(['내 정보', '내 단서', '공개 정보', '조사·투표'][i], `focus:${k}`)).join('')}</div><p class="muted" style="margin:12px 0">진행 단계가 원칙적으로 화면을 자동 전환합니다. 이 버튼은 비상 상황에서만 사용하세요.</p><div class="access-grid">${links()}</div><div style="margin-top:12px">${button('전체 테스트 초기화', 'seed', 'danger', resetting)}</div><div class="private-patch19"><h3>개인 행적 문구 업데이트</h3>${button('비공개 문구 JSON 적용','privatePatch19')}<small>인물의 실제 행적·개인 타임라인 문구만 갱신합니다.</small></div></section>`;
 }
 
 let supplementalSending=false;
@@ -552,12 +553,12 @@ function adminView() {
  const nav=phaseKeys.map((k,i)=>(i===1||i===7?`<small>${i===1?1:2}편</small>`:'')+button(String(i).padStart(2,'0')+' · '+phases[k],'phase:'+k,stage()===k?'active':'')).join('');
  const k=stage();
  const voteCount=kind=>players.filter(p=>all.submissions?.[people[p].uid]?.[kind]).length;
- const voteControls=kind=>`<p>투표 제출 ${voteCount(kind)}/4명 · ${pub.voteOpen?'접수 중':'마감'}</p><div class="tools">${button(pub.voteOpen?'투표 마감':'투표 마감 취소','closeVote','primary '+(gradeNudge&&pub.voteOpen?'pulse-action':''))}${kind==='vote1'?button('LED 투표 결과','ledVote','',pub.voteOpen):button('동률 재투표','revote','',pub.voteOpen||pub.secretOpen||voteCount(kind)!==4||!isTie())}</div>`;
+ const voteControls=kind=>`<p>투표 제출 ${voteCount(kind)}/4명 · ${pub.voteOpen?'접수 중':'마감'}</p><div class="tools">${button(pub.voteOpen?'투표 마감':'투표 마감 취소','closeVote','primary '+(gradeNudge&&pub.voteOpen?'pulse-action':''))}${kind==='vote1'?button('LED 투표 결과','ledVote','',pub.voteOpen)+button('진행자에게 결과 전송','sendVote1Order','',pub.voteOpen):button('동률 재투표','revote','',pub.voteOpen||pub.secretOpen||voteCount(kind)!==4||!isTie())}</div>`;
  const controls=k==='vote2'?voteControls('vote2')+secretAdminView():k==='vote1'?voteControls('vote1'):['secretReveal','finalResult'].includes(k)?secretAdminView():k==='investigate'?`<p>현재 조사: ${esc(name(activeTurnKey())||'전체 잠금')}</p><div class="tools">${players.map(p=>button(name(p),'investOpen:'+p,activeTurnKey()===p?'primary':'',!!all.submissions?.[people[p].uid]?.selection)).join('')}${button('전체 잠금','investLock')}</div>`:['round1','round2','belongings'].includes(k)?approvalList():k==='reveal'?`${button('최종 투표 결과 LED','ledVote')}`:empty('추가 제어 없음');
  const timerPanel=['round1','round2','vote1','vote2'].includes(k)?panel('타이머',`<div class="tools">${k==='vote2'?button((pub.timer?.duration===30?'재투표 30초':'3분'),'timer:'+(pub.timer?.duration===30?30:180)):k==='vote1'?button('30초','timer:30'):button(k==='round1'?'3분':'5분','timer:'+(k==='round1'?180:300))}${button('시작','start','primary')}${button('정지','pause')}${button('초기화','reset')}</div><p class="muted">${k==='vote2'?'투표와 답안은 제작진이 마감할 때까지 제출할 수 있습니다.':'타이머 시작 시 LED도 타이머 화면으로 전환합니다.'}</p>`):'';
  const progress=panel('전체 진행 현황',`<div class="tablewrap"><table><thead><tr>${['출연자','조사','1차 공개','1차 투표','소지품','2차 공개','최종 투표','비밀 추리'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
- const game=timerPanel+panel('진행 제어',controls)+(k==='vote2'?'':(['vote1','reveal'].includes(k)?resultsPanel():''));
- return `<div class="content"><div class="deskgrid"><aside>${nav}<div class="supplemental-dock">${['vote1','belongings','round2','defense'].includes(k)?supplementalAdminView():''}</div></aside><div class="work"><div class="admin-tabs">${button('운영','adminTab:game',!['status','settings'].includes(adminTab)?'primary':'')}${button('진행 현황','adminTab:status',adminTab==='status'?'primary':'')}${button('설정','adminTab:settings',adminTab==='settings'?'primary':'')}</div><div class="staff-workbody">${adminTab==='status'?progress:adminTab==='settings'?utilityView():`<div class="ops-split"><section class="game-col">${game}</section><section class="cg-col">${cgControlView()}</section></div>`}</div></div></div></div>`;
+ const game=timerPanel+(k==='briefing'?'':panel('진행 제어',controls))+(k==='vote2'?'':(['vote1','reveal'].includes(k)?resultsPanel():''));
+ return `<div class="content"><div class="deskgrid"><aside>${nav}<div class="supplemental-dock">${['vote1','belongings','round2','defense'].includes(k)?supplementalAdminView():''}</div></aside><div class="work"><div class="admin-tabs">${button('운영','adminTab:game',!['status','settings'].includes(adminTab)?'primary':'')}${button('진행 현황','adminTab:status',adminTab==='status'?'primary':'')}${button('설정','adminTab:settings',adminTab==='settings'?'primary':'')}</div><div class="staff-workbody">${adminTab==='status'?progress:adminTab==='settings'?utilityView():`<div class="ops-split"><section class="game-col">${game}</section><section class="cg-col"><div class="cg-main19">${cgControlView()}</div><div class="motion19">${button('모션 다시 재생','ledReplay')}${button('암전','ledBlank','danger')}<a class="led-link" href="?role=led" target="_blank" rel="noopener">LED 접속 ↗</a></div></section></div>`}</div></div></div></div>`;
 }
 
 function receivePublic(v) {
@@ -569,7 +570,7 @@ function receivePublic(v) {
   if (stage() !== previousStage) {voteDraft = '';cuePreview='';cuePage=0;gradeTarget='player1';} 
   if (pub.session !== epoch) {
     epoch = pub.session; secretDraft = {}; gradeDraft = {}; 
-    dismissedPopup = '';heldPopup=null;
+    dismissedPopup = '';heldPopup=null;inspectCard19=null;
     publicSection = 'brief';
     publicFilter = 'all';
     sceneKey = 'A';
@@ -582,12 +583,13 @@ function receivePublic(v) {
     recordFlashAt = 0;
   }
 
-  if (isPlayer && pub.focus?.id && pub.focus.id !== lastFocus) {
+  if(role==='host'&&(stage()!==previousStage||hostStage20!==stage())){hostStage20=stage();const k=stage();hostPane=['waiting','briefing','investigate','vote1','vote2','secretReveal','finalResult'].includes(k)?'ops':'public';publicSection=({alibi:'profiles',logs:'logs',round1:'released',belongings:'bags',round2:'released',defense:'released',reveal:'truth'})[k]||'logs';publicFilter='all';}
+  if (isPlayer && pub.focus?.id && pub.focus.id !== lastFocus && (!pub.focus.target||pub.focus.target===role)) {
     lastFocus = pub.focus.id;
     tab = pub.focus.tab || tab;
     if (pub.focus.publicSection) publicSection = pub.focus.publicSection;
     pendingAnchor = pub.focus.anchor || (stage()==='alibi'?'alibibox':stage()==='belongings'?'belongingsbox':'top');
-    if(stage()==='alibi') recordFlashAt=Date.now();
+    if(['alibi','logs'].includes(stage())) recordFlashAt=Date.now();
   }
 
   
@@ -656,13 +658,15 @@ function render() {
   if(role==='led'){renderLed();return;}
   document.body.classList.toggle('retention-screen',role==='led'&&['secretReveal','finalResult'].includes(stage()));
   document.body.classList.toggle('invest-screen', isPlayer && tab === 'action' && stage() === 'investigate');
-  const focused=document.activeElement; const secretFocus=focused?.dataset?.secret; const selStart=secretFocus?focused.selectionStart:0; const selEnd=secretFocus?focused.selectionEnd:0;
+  const focused=document.activeElement; const cueFocused=focused?.id==='cueEditor19',cueSel=cueFocused?[focused.selectionStart,focused.selectionEnd,focused.scrollTop]:null; const secretFocus=focused?.dataset?.secret; const selStart=secretFocus?focused.selectionStart:0; const selEnd=secretFocus?focused.selectionEnd:0;
   const oldBoard = document.querySelector('#investboard');
   const oldBoardTop = oldBoard?.getBoundingClientRect().top;
-  const oldScroll=window.scrollY;
+  const oldScroll=window.scrollY;const scroll19=Object.fromEntries(['.v15-cue','.host-info-col .staff-workbody','.game-col','.cg-main19'].map(q=>[q,document.querySelector(q)?.scrollTop||0]));
   const openActual=!!document.querySelector('.actual-list')?.closest('details')?.open;
   el.innerHTML = !ready ? empty('데이터 연결 중…') : role === 'admin' ? adminView() : role === 'host' ? hostView() : role === 'led' ? ledView() : playerView();
+  if(cueFocused){const q=document.getElementById('cueEditor19');if(q){q.focus({preventScroll:true});q.setSelectionRange(cueSel[0],cueSel[1]);q.scrollTop=cueSel[2];}}
   if(secretFocus){const field=document.querySelector(`[data-secret="${secretFocus}"]`);if(field&&!field.disabled){field.focus({preventScroll:true});field.setSelectionRange(selStart,selEnd);}}
+  for(const [q,v] of Object.entries(scroll19)){const n=document.querySelector(q);if(n)n.scrollTop=v;}
   document.querySelector('#stageMount').innerHTML=top();
   syncAdminPreview();
   if(openActual && tab==='info' && !pendingAnchor){const d=document.querySelector('.actual-list')?.closest('details');if(d)d.open=true;}
@@ -687,7 +691,7 @@ async function stageUpdate(key) {
  if(ungraded&&!confirm('투표 또는 채점이 확정되지 않았습니다. 미확정 상태로 다음 단계에 이동하시겠습니까? 점수와 우승자는 확정되지 않습니다.'))return;
  const sec=({vote1:30,vote2:180,round1:180,round2:300})[key]||0;
  const payload={
-  'public/stage':key,'public/focus':{id:ledId(),tab:focusFor(key),publicSection:publicSectionFor(key),anchor:({reveal:'storybox',alibi:'alibibox',belongings:'belongingsbox'})[key]||''},
+  'public/stage':key,'public/focus':{id:ledId(),tab:focusFor(key),publicSection:publicSectionFor(key),anchor:({reveal:'storybox',alibi:'introbox',logs:'alibibox',belongings:'belongingsbox'})[key]||''},
   'public/voteOpen':key==='vote1'||key==='vote2','public/secretOpen':key==='vote2',
   'public/secretDisplay':null,'public/current':null,'public/timer':{running:false,remaining:sec,duration:sec},'host/ledDisplay':null,
   'ledDisplay':stageLed(key,all)
@@ -708,11 +712,12 @@ function resetPatch(data, session) {
   const catalogue = data.public?.catalogue;
   if (!catalogue || !data.private?.clues || !data.members || !data.host?.scripts) throw new Error('시나리오가 등록되어 있지 않습니다.');
   const patch = {
-    public: { version: 17, session, stage: 'waiting', catalogue, voteOpen: false, secretOpen:false,
+    public: { version: 20, session, stage: 'waiting', catalogue, voteOpen: false, secretOpen:false,
       timer: { running: false, remaining: 0, duration: 0 },
       investigation: { turnIndex: 0 } },
     submissions: null,
     'host/results': null,
+    'host/belongingOrder': null,
     'host/secretResults': null,
     'host/verdictInfo': null,
     'host/ledDisplay': null,
@@ -733,7 +738,7 @@ async function seed() {
     // Wait for an already-running queue write to finish before resetting.
     while (working) await new Promise(resolve => setTimeout(resolve, 30));
     const data = (await get(ref(db, '/'))).val() || {};
-    await update(ref(db), resetPatch(data, `v17-${Date.now()}`));
+    await update(ref(db), resetPatch(data, `v20-${Date.now()}`));
     notify('전체 테스트 진행 기록을 초기화했습니다.');
   } catch (err) { fail(err); }
   finally { resetting = false; }
@@ -859,6 +864,9 @@ document.addEventListener('click', async e => {
   const act = btn.dataset.act || '';
   const [type, a, b] = act.split(':');
   try {
+    if(role==='admin'&&type==='cueAdmin'&&phaseKeys.includes(a)){cueAdmin20=a;render();return;}
+    if(role==='admin'&&['cueSave','cueUndo','cueRedo','cueReset'].includes(act))return await cueControl19(act);
+    if(type==='inspectCard'&&isPlayer){const card=pub.released?.[a]?.[b];if(card){inspectCard19={id:'inspect-'+Date.now(),until:0,card};tick();}return;}
     if(type==='adminTab'&&role==='admin'){adminTab=['cg','status','settings'].includes(a)?a:'game';render();return;}
     if(type==='investOpen'&&role==='admin'&&stage()==='investigate'){if(!players.includes(a)||all.submissions?.[people[a].uid]?.selection)return;return await update(ref(db),{'public/investigation/active':a,'public/investigation/scene':null});}
     if(act==='investLock'&&role==='admin')return await update(ref(db),{'public/investigation/active':null,'public/investigation/scene':null});
@@ -876,8 +884,10 @@ document.addEventListener('click', async e => {
     if(act==='secretNext'&&role==='host'){const i=players.indexOf(hostData.secretTarget);if(i>=0&&i<3&&pub.secretDisplay?.name===name(hostData.secretTarget))return await update(ref(db),{'host/secretTarget':players[i+1],'public/secretDisplay':null});}
     if(act==='revote'&&role==='admin')return await revote();
 
+    if(act==='privatePatch19'&&role==='admin')return importPrivate19();
+    if(act==='sendVote1Order'&&role==='admin'&&stage()==='vote1'&&!pub.voteOpen){const counts=tally('vote1');if(Object.values(counts).reduce((a,b)=>a+b,0)!==4&&!confirm('미투표 인원이 있습니다. 현재 득표 기준으로 소지품 공개 순서를 전송하시겠습니까?'))return;const order=[...players].sort((a,b)=>counts[b]-counts[a]||players.indexOf(a)-players.indexOf(b));await set(ref(db,'host/belongingOrder'),order);notify('소지품 공개 순서를 진행자에게 전송했습니다.');return;}
     if(act==='secretClose'&&role==='admin'&&stage()==='vote2')return await update(ref(db),{'public/secretOpen':!pub.secretOpen,...(!pub.secretOpen?{'private/secretResults':null,'host/secretResults':null}: {})});
-    if (type === 'tab') { tab = a; pendingAnchor=''; render(); window.scrollTo(0,0); return; }
+    if (type === 'tab') { if(isPlayer&&a!=='action'&&stage()==='vote2'&&((pub.voteOpen&&!sub.vote2)||(pub.secretOpen&&!sub.secretAnswers))){tab='action';render();notify(!sub.vote2&&pub.voteOpen?'범인으로 의심되는 사람에게 투표하세요.':'알아낸 비밀을 제출하세요.');return;}if(isPlayer&&a!=='action'&&stage()==='vote1'&&pub.voteOpen&&!sub.vote1){tab='action';render();notify('범인으로 의심되는 사람에게 투표하세요.');return;} tab = a; pendingAnchor=''; render(); window.scrollTo(0,0); return; }
     if (type === 'publicSection') { publicSection = a; render(); return; }
     if (type === 'scene') { if(!['A','B','C','D'].includes(a))return;sceneKey=a;render();if(isPlayer&&stage()==='investigate'&&activeTurnKey()===role&&!sub.selection)await set(ref(db,'public/investigation/scene'),a);return; }
     if (type === 'pick') {
@@ -894,7 +904,7 @@ document.addEventListener('click', async e => {
     if (type === 'supplementalPublic') return sendSupplemental(a,'public');
     if (type === 'reject') return rejectRequest(a, b);
     if (type === 'timer') return setTimer(Number(a));
-    if(act==='closeVote'&&role==='admin'&&['vote1','vote2'].includes(stage()))return await update(ref(db),{'public/voteOpen':!pub.voteOpen,...(!pub.voteOpen?{'private/secretResults':null,'host/secretResults':null}: {})});
+    if(act==='closeVote'&&role==='admin'&&['vote1','vote2'].includes(stage()))return await update(ref(db),{'public/voteOpen':!pub.voteOpen,...(!pub.voteOpen?{'private/secretResults':null,'host/secretResults':null,...(stage()==='vote1'?{'host/belongingOrder':null}:{})}: {})});
     if (act === 'start') return startTimer();
     if (act === 'pause') return pauseTimer();
     if (act === 'reset') return resetTimer();
@@ -914,7 +924,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-document.addEventListener('input',e=>{if(e.target.dataset.secret){secretDraft[e.target.dataset.secret]=e.target.value;const b=document.querySelector('[data-act=secretSubmit]');if(b)b.disabled=!validSecrets()||!secretAccepting()||secretBusy;}});
+document.addEventListener('input',e=>{if(e.target.id==='cueEditor19'){changeCue19(cueAdmin20,e.target.value);for(const a of ['cueUndo','cueRedo']){const b=document.querySelector('[data-act='+a+']');if(b)b.disabled=!cueHist19[cueAdmin20]?.[a==='cueUndo'?'undo':'redo'].length;}return;}if(e.target.dataset.secret){secretDraft[e.target.dataset.secret]=e.target.value;const b=document.querySelector('[data-act=secretSubmit]');if(b)b.disabled=!validSecrets()||!secretAccepting()||secretBusy;}});
 document.addEventListener('change', e => {
   const target = e.target;
   if (target.id === 'ownerFilter') {
@@ -923,19 +933,17 @@ document.addEventListener('change', e => {
   }
 });
 
-document.querySelector('#popclose').addEventListener('click', () => {
-  const event = heldPopup;
-  if (!event) return;
-  dismissedPopup = `${epoch}:${event.id}:${event.until}`;
-  document.querySelector('#popup').hidden = true;
-});
+function closePopup19(){if(inspectCard19){inspectCard19=null;document.querySelector('#popup').hidden=true;tick();return;}const event=heldPopup;if(!event)return;dismissedPopup=`${epoch}:${event.id}:${event.until}`;document.querySelector('#popup').hidden=true;}
+document.querySelector('#popclose').addEventListener('click',closePopup19);
+document.querySelector('#popup').addEventListener('click',e=>{if(e.target.id==='popup')closePopup19();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('popup').hidden)closePopup19();if((e.key==='Enter'||e.key===' ')&&e.target.matches('.public-card19')){e.preventDefault();e.target.click();}});
 
 logoutBtn.onclick = () => signOut(auth).catch(fail);
 updateBtn.onclick = () => location.reload();
 
 async function watchVersion() {
   clearInterval(versionTimer);
-  let current = 17;
+  let current = 19;
   versionTimer = setInterval(async () => {
     try {
       const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -1029,7 +1037,7 @@ function cgControlView(){
   const steps=s?.view==='vote'?['둠피스트 표수','시메트라 표수','위도우메이커 표수','루시우 표수']:s?.view==='scoreResult'?['범인 추리·검거 회피','비밀 추리','비밀 유지','총점','우승자']:[];
   const nextLabel=['truth','belonging'].includes(s?.view)?'형광펜 다음':steps[step]?steps[step]+' 공개':'다음 공개';
   const stepControls=max?`<div class="led-step"><strong>순차 공개 ${Math.min(step,max)}/${max}</strong><div class="tools">${button(nextLabel,'ledNext','primary '+(s?.view==='vote'&&step===0?'pulse-action':''),step>=max)}${button('전체 표시','ledAll','',step>=max)}${button('표시 초기화','ledStepReset','',step===0)}</div></div>`:'';
-  return panel('CG 송출 제어',`<div class="led-current"><small>현재 송출</small><strong>${esc(ledStatus(s))}</strong><span>${esc(s?.payload?.title||s?.payload?.name||(s?.payload?.person?name(s.payload.person):''))}</span><p class="muted">${d?.mode==='auto'?'자동 연동':'단계 연동 / 수동 제어'}</p></div><div class="tools">${button('진행 단계','ledDefault')}${button('모션 다시 재생','ledReplay','',!s)}${button('암전','ledBlank','danger')}<a class="led-link" href="?role=led" target="_blank" rel="noopener">LED 전용 접속 ↗</a></div>${actions.length?`<div class="tools led-actions">${actions.join('')}</div>`:''}${stepControls}`);
+  return panel('CG 송출 제어',`<div class="led-current"><small>현재 송출</small><strong>${esc(ledStatus(s))}</strong><span>${esc(s?.payload?.title||s?.payload?.name||(s?.payload?.person?name(s.payload.person):''))}</span><p class="muted">${d?.mode==='auto'?'자동 연동':'단계 연동 / 수동 제어'}</p></div><div class="tools">${button('진행 단계','ledDefault')}</div>${actions.length?`<div class="tools led-actions">${actions.join('')}</div>`:''}${stepControls}`);
 }
 function scheduleLedSync(){
   if(ledSyncQueued)return;ledSyncQueued=true;
@@ -1047,7 +1055,7 @@ function scheduleLedSync(){
     f.contentWindow.postMessage(message,location.origin);
   });
 }
-function createLedFrame(id){const f=document.createElement('iframe');f.id=id;f.className='led-frame';f.title='허드슨 LED 송출';f.src='led-renderer.html?v=17';f.setAttribute('allowfullscreen','');return f;}
+function createLedFrame(id){const f=document.createElement('iframe');f.id=id;f.className='led-frame';f.title='허드슨 LED 송출';f.src='led-renderer.html?v=20';f.setAttribute('allowfullscreen','');return f;}
 function renderLed(){
   document.body.classList.add('led-live');
   let f=document.getElementById('ledFrame');if(!f){el.replaceChildren(createLedFrame('ledFrame'));const tools=document.getElementById('ledTools');if(tools)tools.hidden=false;}
@@ -1076,7 +1084,7 @@ async function ledAction(type,a,b){
     if(type==='ledDefault'||type==='ledAuto')shot=stageLed(k,all);
     if(type==='ledReplay'&&d){shot={...d,id:ledId(),step:Number(s?.step)||0,replayAt:now()};delete shot.cue;}
     if(type==='ledBlank')shot=makeLed(k,'blank');
-    if(type==='ledProfile'&&k==='alibi'&&players.includes(a))shot=makeLed(k,'profile',{person:a});
+    if(type==='ledProfile'&&k==='alibi'&&players.includes(a)){shot=makeLed(k,'profile',{person:a});await update(ref(db),{'ledDisplay':shot,'public/focus':{id:ledId(),tab:'info',anchor:'introbox',target:a}});return;}
     if(type==='ledBoard'&&k==='investigate')shot=makeLed(k,'locationSelect');
     if(type==='ledRoom'&&k==='investigate'&&['A','B','C','D'].includes(a))shot=makeLed(k,'location',{location:a});
     if(type==='ledTimer'&&['round1','round2','vote1','vote2'].includes(k))shot=makeLed(k,'timer');
@@ -1088,7 +1096,7 @@ async function ledAction(type,a,b){
     if((type==='ledTruth'||type==='ledCulprit')&&k==='reveal'&&all.private?.gameConfig){
       const culprit=all.private.gameConfig.culprit, pk=type==='ledCulprit'?culprit:a;
       if(!players.includes(pk))return;
-      const body=(all.members?.[people[pk].uid]?.story?.past||'').replace(/([.!?]) +(?=[가-힣“])/g,'$1\n');
+      const body=(all.members?.[people[pk].uid]?.story?.past||'').replace(/\n{2,}/g,'\n').trim();
       const highlights=all.private?.ledHighlights?.truth?.[pk]||[];
       shot=makeLed(k,'truth',{person:pk,body,isCulprit:pk===culprit,highlights});
       await update(ref(db),{'ledDisplay':shot,[`public/revealedTruth/${pk}`]:{body,isCulprit:pk===culprit}});return;
@@ -1105,10 +1113,16 @@ async function ledAction(type,a,b){
 
 
 let cuePreview='',chatData={},chatSending=false,gradeNudge=false;
+let cueEditing19='',cueDraft19={},cueHist19={},hostStage20='',cueAdmin20='alibi';
+function importPrivate19(){const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{if(!input.files?.[0])return;const payload=JSON.parse(await input.files[0].text());const allowed=new Set(players.flatMap(k=>['actual','timeline'].map(field=>'members/'+people[k].uid+'/'+field)));if(!payload||typeof payload!=='object'||Object.keys(payload).length!==allowed.size||Object.keys(payload).some(k=>!allowed.has(k)))throw Error('v19 개인 행적 수정 전용 JSON만 적용할 수 있습니다.');for(const [key,val] of Object.entries(payload)){if(key.endsWith('/actual')&&(typeof val!=='string'||!val.trim()))throw Error('행적 문구 형식 오류');if(key.endsWith('/timeline')&&(!Array.isArray(val)||!val.length||val.some(r=>typeof r.time!=='string'||typeof r.body!=='string')))throw Error('타임라인 형식 오류');}if(!confirm('4명의 실제 행적과 타임라인 문구만 교체합니다. 기존에 직접 수정한 해당 문구는 덮어씁니다. 계속하시겠습니까?'))return;const data=(await get(ref(db,'members'))).val()||{},backup=Object.fromEntries(Object.keys(payload).map(path=>{const [,id,field]=path.split('/');return [path,data[id]?.[field]??null];}));const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));a.href=url;a.download='hudson-private-text-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);await update(ref(db),payload);notify('개인 행적 문구 업데이트 완료');}catch(e){fail(e);}};input.click();}
+
+function cueValue19(k){return cueDraft19[k]??all.host?.cueEdits?.[k]??cue17[k]??'';}
+function changeCue19(k,val){const prev=cueValue19(k);if(prev===val)return;const h=cueHist19[k]??={undo:[],redo:[]};h.undo.push(prev);if(h.undo.length>150)h.undo.shift();h.redo=[];cueDraft19[k]=val;}
+async function cueControl19(a){if(role!=='admin')return;const k=cueAdmin20;if(a==='cueSave'){if(cueValue19(k).length>12000)return notify('큐시트는 12000자 이하여야 합니다.');await set(ref(db,'host/cueEdits/'+k),cueValue19(k));delete cueDraft19[k];notify('진행자에게 큐시트를 전송했습니다.');render();return;}if(a==='cueReset'){if(!confirm('원본으로 초기화하시겠습니까? 수정 전송 전에는 진행자 화면이 유지됩니다.'))return;changeCue19(k,cue17[k]||'');render();return;}const h=cueHist19[k];if(!h)return;const from=a==='cueUndo'?h.undo:h.redo,to=a==='cueUndo'?h.redo:h.undo;if(!from.length)return;to.push(cueValue19(k));cueDraft19[k]=from.pop();render();}
+
 function hostTimerPanel(){if(!['round1','round2','vote1','vote2'].includes(stage()))return '';const d=stage()==='vote2'?(pub.timer?.duration===30?30:180):({round1:180,round2:300,vote1:30})[stage()];return panel('공용 타이머',`<div class="tools"><strong data-clock>${clock()}</strong>${button('시작','start','primary',!!pub.timer?.running&&timeLeft()>0)}${button('정지','pause')}${button('초기화','reset')}</div>`);}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(role!=='host'||!['cuePrev','cueNext','cueCurrent'].includes(a))return;const i=phaseKeys.indexOf(cuePreview||stage());cuePreview=a==='cueCurrent'?'':phaseKeys[Math.max(0,Math.min(phaseKeys.length-1,i+(a==='cuePrev'?-1:1)))];cuePage=0;render();});
-function paintChat(){if(!['host','admin'].includes(role)||!uid)return;const list=document.getElementById('staffChatList'), badge=document.getElementById('staffChatBadge');const rows=Object.entries(chatData||{}).filter(([,m])=>m.session===pub.session).sort((a,b)=>a[1].at-b[1].at).slice(-150);const sig=JSON.stringify(rows);if(list.dataset.sig===sig)return;const near=list.scrollHeight-list.scrollTop-list.clientHeight<50;list.dataset.sig=sig;list.innerHTML=rows.map(([,m])=>`<div class="staff-msg ${m.sender===role?'mine':''}"><small>${esc(name(m.sender))} · ${new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</small><div>${esc(m.text)}</div></div>`).join('')||'<p class="muted">아직 메시지가 없습니다.</p>';if(near||rows.at(-1)?.[1]?.sender===role)list.scrollTop=list.scrollHeight;if(!document.getElementById('staffChat').open&&rows.length)badge.textContent=' · 새 메시지 확인';}
-document.getElementById('staffChat').addEventListener('toggle',()=>{if(document.getElementById('staffChat').open){document.getElementById('staffChatBadge').textContent='';const l=document.getElementById('staffChatList');l.scrollTop=l.scrollHeight;}});
+function paintChat(){if(!['host','admin'].includes(role)||!uid)return;const list=document.getElementById('staffChatList'), badge=document.getElementById('staffChatBadge');const rows=Object.entries(chatData||{}).filter(([,m])=>m.session===pub.session).sort((a,b)=>a[1].at-b[1].at).slice(-150);const sig=JSON.stringify(rows);if(list.dataset.sig===sig)return;const near=list.scrollHeight-list.scrollTop-list.clientHeight<50;list.dataset.sig=sig;list.innerHTML=rows.map(([,m])=>`<div class="staff-msg ${m.sender===role?'mine':''}"><small>${esc(name(m.sender))} · ${new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</small><div>${esc(m.text)}</div></div>`).join('')||'<p class="muted">아직 메시지가 없습니다.</p>';if(near||rows.at(-1)?.[1]?.sender===role)list.scrollTop=list.scrollHeight;badge.textContent='';}
 document.getElementById('staffChatForm').addEventListener('submit',async e=>{e.preventDefault();const f=document.getElementById('staffChatInput'),text=f.value.trim();if(chatSending||!online||!ready||!['admin','host'].includes(role)||!text||text.length>500||!pub.session)return;chatSending=true;try{await set(ref(db,'staffChat/'+ledId()),{sender:role,text,at:now(),session:pub.session});if(f.value.trim()===text)f.value='';}catch(err){fail(err);}finally{chatSending=false;}});
 await setPersistence(auth, browserSessionPersistence);
 

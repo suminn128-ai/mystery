@@ -525,3 +525,14 @@ box-shadow: inset 0 0 0 .08cqw rgba(102,76,51,.16), inset 0 0 6cqw rgba(63,44,27
 
 /* Live output only — retain the v55 art and scale in a 16:9 safe area. */
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000}body{display:grid;place-items:center}.live-controls-stub{display:none!important}#viewport.viewport{width:min(100vw,177.7777778vh);height:min(100vh,56.25vw);aspect-ratio:16/9;border:0;position:relative;overflow:hidden;container-type:inline-size;background:#100e0c}#screen{pointer-events:none}.live-investigator{position:absolute;right:5cqw;top:3.1cqw;font-size:1.25cqw;line-height:1.3;color:#634b36;z-index:9;white-space:nowrap}#screen.truth44 .truth44-story{word-break:keep-all;overflow-wrap:break-word;line-height:1.5;white-space:pre-wrap;font-family:MaruLight,'MaruBuri','Maru Buri','Malgun Gothic',sans-serif!important}#screen .culprit-stamp17{display:inline-block;margin-left:1.3cqw;padding:.15cqw .75cqw;border:.24cqw double #9a352b;color:#9a352b;font:700 2.1cqw/1.25 'Malgun Gothic',sans-serif!important;transform:rotate(-9deg);opacity:.87;text-shadow:.05cqw .04cqw #9a352b;animation:stamp17 .4s ease-out both;vertical-align:middle;background:repeating-linear-gradient(23deg,transparent 0 3px,#8f31250c 4px 5px)}@keyframes stamp17{from{opacity:0;scale:1.6}to{opacity:.87;scale:1}}.perfect-pending .meter-percent{opacity:.22}.perfect-confirmed .meter-percent{animation:perfect17 .8s ease-out both}.perfect-confirmed .meter-segment{filter:drop-shadow(0 0 3px #e3bd5f)}@keyframes perfect17{0%{opacity:.2;transform:scale(.92)}60%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
+
+/* v19: truth layout has fixed vertical title clearance and adaptive body fit */
+#screen.truth44 .suspect-info{top:18.5%;bottom:6.5%;justify-content:flex-start;gap:.65cqw;min-height:0;overflow:visible}
+#screen.truth44 .suspect-name{font-size:3.35cqw;line-height:1.17;flex:none;margin:0}
+#screen.truth44 .truth44-label{line-height:1.25;flex:none;padding-bottom:.5cqw}
+#screen.truth44 .truth44-story{font-family:MaruBuri,MaruLight,'Maru Buri','Noto Serif CJK KR','Batang',serif!important;font-size:1.48cqw;line-height:1.42;letter-spacing:0;min-height:0;flex:none;white-space:pre-line;word-break:keep-all;overflow-wrap:break-word}
+#screen .live-investigator{display:none!important}
+#screen.secret-retention .perfect-confirmed .meter-value{animation:perfect19 1s cubic-bezier(.2,.75,.3,1) both;transform-origin:center}
+#screen.secret-retention .perfect-confirmed .meter-segment{animation:perfectTick19 .85s ease-out both}
+@keyframes perfect19{0%{transform:scale(1)}40%{transform:scale(1.14);text-shadow:0 0 .6cqw #e6bd61}100%{transform:scale(1);text-shadow:none}}
+@keyframes perfectTick19{0%,100%{filter:none}45%{filter:brightness(1.6) drop-shadow(0 0 .25cqw #f4d17a)}}
